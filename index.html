@@ -7,7 +7,7 @@
 <title>Ayla’mız Geliyor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Nunito:wght@500;600;700;800&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,500..700,0..100&family=Nunito:wght@500;600;700;800&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg1:#160e29; --bg2:#2a1740;
@@ -36,6 +36,8 @@
   html[data-night] #stage{opacity:.55}
   html[data-night] .hb .emoji{animation:none}
   *{box-sizing:border-box;margin:0;padding:0}
+  /* Fraunces harfleri gebelik ilerledikçe yumuşar (SOFT ekseni, genişlik değişmez); --soft JS'ten gelir */
+  *{font-variation-settings:'SOFT' var(--soft,0)}
   html,body{width:100%;height:100%;overflow:hidden;background:var(--bg1);color:var(--ink);
     font-family:Nunito,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
   body{background:linear-gradient(160deg,var(--bg1),var(--bg2))}
@@ -438,6 +440,7 @@
   html:not(.m) .clock .date{font-size:23px}
   html:not(.m) .who{margin-right:24px}
   html:not(.m) h1{white-space:nowrap}
+  html:not(.m) .nameb{display:inline-block;min-width:506px}   /* yumuşayan harfler kalbi itmesin */
   html:not(.m) #heartBtn{width:306px;margin-right:36px} html:not(.m) #usBtn{width:312px;margin-right:28px}
   .hb b,.clock .time{font-variant-numeric:tabular-nums}
   html:not(.m) .fact{min-height:60px}
@@ -459,7 +462,7 @@
   .nm{position:relative;height:310px;margin-top:10px;overflow:hidden}
   .nmrows{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);transition:opacity .5s}
   .nmrow{display:flex;justify-content:center;align-items:baseline;margin:8px 0}
-  .nmw,.nmres{font-variation-settings:'opsz' 144}   /* büyürken harf biçimi değişip sıçramasın */
+  .nmw,.nmres{font-variation-settings:'opsz' 144,'SOFT' var(--soft,0)}   /* büyürken harf biçimi değişip sıçramasın */
   .nmw{font-family:Fraunces,Georgia,serif;font-size:76px;font-weight:700;line-height:1.15;color:var(--ink)}
   .nmk{display:inline-block;transform-origin:0 0;transition:color .5s,transform 1s cubic-bezier(.65,0,.25,1)}
   .nmt{transition:opacity .5s}
@@ -1679,8 +1682,35 @@
     dimmed = night && !light && !isMobile;
     if (dimmed) root.setAttribute('data-night', ''); else root.removeAttribute('data-night');
     if (isBorn()) root.setAttribute('data-born', ''); else root.removeAttribute('data-born');
+  }
+
+  /* ---------- İlerlemeye göre arka plan ve yazı: gece mavisinden şafak gülüne, harfler yumuşar ---------- */
+  var LOOK = {
+    dark:  [[0, '#0e1330', '#1c2452'], [.5, '#160e29', '#2a1740'], [1, '#2a0f22', '#521d3c']],
+    light: [[0, '#f1f3ff', '#e4e7fb'], [.5, '#fff5f1', '#f5e8f6'], [1, '#fff1e4', '#fddfe4']]
+  };
+  function mixHex(a, b, t) {
+    var o = '#';
+    for (var i = 1; i < 7; i += 2) {
+      var x = parseInt(a.substr(i, 2), 16), y = parseInt(b.substr(i, 2), 16);
+      o += ('0' + Math.round(x + (y - x) * t).toString(16)).slice(-2);
+    }
+    return o;
+  }
+  var lookKey = '';
+  function applyLook(now) {
+    var root = document.documentElement, f = Math.max(0, Math.min(1, (now - start) / TOTAL));
+    var st = LOOK[root.getAttribute('data-theme') === 'light' ? 'light' : 'dark'];
+    var a = f < st[1][0] ? st[0] : st[1], b = f < st[1][0] ? st[1] : st[2], t = (f - a[0]) / (b[0] - a[0]);
+    var c1 = mixHex(a[1], b[1], t), c2 = mixHex(a[2], b[2], t), soft = Math.round(f * 100);
+    var k = c1 + c2 + soft;
+    if (k === lookKey) return;
+    lookKey = k;
+    root.style.setProperty('--bg1', c1);
+    root.style.setProperty('--bg2', c2);
+    root.style.setProperty('--soft', soft);
     var tc = document.querySelector('meta[name="theme-color"]');
-    if (tc) tc.setAttribute('content', V('--bg1'));
+    if (tc) tc.setAttribute('content', c1);
   }
 
   /* ---------- Kilometre taşları ---------- */
@@ -2034,6 +2064,7 @@
   function render() {
     var real = new Date(), now = nowDate();
     applyTheme(real);
+    applyLook(now);
     var h = real.getHours(), m = real.getMinutes();
     $('time').textContent = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
     var key = VT !== null ? 'v' + midnight(now).getTime()        // halka çevrilirken: gün değişince
