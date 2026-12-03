@@ -62,7 +62,7 @@
   .page{position:absolute;left:0;top:0;right:0;bottom:0;display:grid;grid-row-gap:28px;
     opacity:0;transition:opacity 1.2s ease;pointer-events:none}
   .page.on{opacity:1}
-  #p1{grid-template-rows:1fr auto}
+  #p1{grid-template-rows:1fr minmax(236px,auto)}   /* "Bu hafta" metni 1–2 satır olunca üstteki kartlar oynamasın */
   #p2{grid-template-rows:1fr auto}
 
   .card{background:var(--card);border:1px solid var(--line);border-radius:34px;padding:40px 44px;
@@ -433,6 +433,14 @@
   .fact .emoji{font-size:28px;margin-right:10px;flex:none}
   #factT{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
   .hb,.clock{flex:none}
+  /* zaman kaydırılınca tarih/sayı uzunluğu değişse de başlıktaki butonlar yerinden oynamasın */
+  html:not(.m) .clock{width:306px}
+  html:not(.m) .clock .date{font-size:23px}
+  html:not(.m) .who{margin-right:24px}
+  html:not(.m) h1{white-space:nowrap}
+  html:not(.m) #heartBtn{width:306px;margin-right:36px} html:not(.m) #usBtn{width:312px;margin-right:28px}
+  .hb b,.clock .time{font-variant-numeric:tabular-nums}
+  html:not(.m) .fact{min-height:60px}
   .factgo{color:var(--pink);margin-left:8px;font-weight:800}
   .signb{display:block;color:var(--muted)}
   .page.on .signb{pointer-events:auto}   /* sayfalar tıklamayı kapatır; görünen sayfadaki burç satırı açık kalsın */
