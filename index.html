@@ -122,6 +122,20 @@
   .tick b{display:block;font-size:20px;font-weight:800}
   .tick i{display:block;font-style:normal;font-size:19px;color:var(--muted);font-weight:600;margin-top:2px}
   .tick.first{transform:none;text-align:left} .tick.last{transform:translateX(-100%);text-align:right}
+  /* Trimester çubuğu: yakınlaştırılabilir pencere; iç kısım görünen haftalara göre genişler */
+  .tlv{margin:0 -26px;padding:0 26px;overflow:hidden;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .tlv.zl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 26px);mask-image:linear-gradient(90deg,transparent,#000 26px)}
+  .tlv.zr{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
+  .tlv.zl.zr{-webkit-mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent)}
+  .tlin{position:relative}
+  .tick.wk b{color:var(--dim)}
+  .tick.off{display:none}
+  /* Halka: parmakla çevrilir */
+  .ringbox{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .ringbox.drag #arc{transition:none!important}
+  #knob{opacity:0;transition:opacity .2s}
+  .ringbox.drag #knob{opacity:1}
+  .ringbox.drag .pct .tail{display:none}
   .week{padding:30px 40px;display:flex;flex-direction:column;justify-content:center}
   .note{font-size:26px;font-weight:700;line-height:1.3;margin-top:10px;text-wrap:balance}
   .next{font-size:21px;color:var(--peach);font-weight:700;margin-top:8px}
@@ -144,7 +158,7 @@
   .dlabel,.dsub,.dbl{paint-order:stroke;stroke:var(--bg1);stroke-width:3px;stroke-linejoin:round}
   .dsub{font-family:Nunito,Arial,sans-serif;font-size:19px;font-weight:700;fill:var(--muted)}
   .dbl{font-family:Nunito,Arial,sans-serif;font-size:21px;font-weight:800;fill:var(--mint)}
-  .page.on .chart{pointer-events:auto}
+  .page.on .chart,.page.on .tlv,.page.on .ringbox,.page.on .strip{pointer-events:auto}
   .chart{cursor:crosshair;touch-action:pan-y;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
   .chart svg .fade{transition:opacity .2s}
   .chart.insp svg .fade{opacity:.18}
@@ -162,6 +176,16 @@
   .fw.cur{flex:0 0 80px;width:80px}
   .fw.cur .emoji{font-size:48px}
   .fw.cur b{color:var(--pink);font-size:20px}
+  /* Şerit: kaydırılır, iki parmakla yakınlaştırılır (--fw vb. JS'ten) */
+  .strip{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none}
+  .strip::-webkit-scrollbar{display:none}
+  #strip.z{justify-content:flex-start;height:auto;min-height:118px;padding-top:calc(var(--fce) * .5)}
+  #strip.z .fw{flex:0 0 var(--fw)}
+  #strip.z .fw .emoji{font-size:var(--fe)}
+  #strip.z .fw b{font-size:var(--fb)}
+  #strip.z .fw.cur{flex:0 0 var(--fc);width:var(--fc)}
+  #strip.z .fw.cur .emoji{font-size:var(--fce)}
+  #strip.z .fw.cur:before{width:calc(var(--fce) * 1.4);height:calc(var(--fce) * 1.4);margin-left:calc(var(--fce) * -.7);bottom:var(--fcb)}
   .fw.cur:before{content:"";position:absolute;left:50%;bottom:32px;width:70px;height:70px;margin-left:-35px;border-radius:50%;
     background:rgba(var(--pk),.16);box-shadow:0 0 0 3px rgba(var(--pk),.55)}
   .nums{padding:30px 40px;display:flex;flex-direction:column;justify-content:center}
@@ -227,6 +251,8 @@
   html.m .fill{height:18px;border-radius:9px}
   html.m .divider{top:-4px;height:26px}
   html.m .seglabel{font-size:11px;top:-28px;letter-spacing:.5px}
+  html.m .tlv{margin:0 -18px;padding:0 18px}
+  html.m #strip.z{height:auto;min-height:86px}
   html.m .now{width:32px;height:32px;margin-left:-16px;top:-7px;font-size:16px;border-width:3px;box-shadow:0 4px 10px var(--shadow)}
   html.m .ticks{height:36px;margin-top:12px}
   html.m .tick b{font-size:12px}
@@ -539,7 +565,7 @@
         </section>
 
         <section class="card center">
-          <div class="ringbox">
+          <div class="ringbox" id="ringbox">
             <svg viewBox="0 0 410 410">
               <defs>
                 <linearGradient id="rg" x1="0" y1="0" x2="1" y2="1">
@@ -552,6 +578,7 @@
               <circle id="arc" cx="205" cy="205" r="178" fill="none" stroke="url(#rg)" stroke-width="24"
                       stroke-linecap="round" transform="rotate(-90 205 205)"
                       stroke-dasharray="1118.4" stroke-dashoffset="1118.4" style="transition:stroke-dashoffset 2.5s ease"/>
+              <circle id="knob" cx="205" cy="27" r="17" style="fill:var(--nowbg);stroke:var(--pink)" stroke-width="5"/>
             </svg>
             <div class="ringtext">
               <div class="label" id="ringLabel">Tamamlanan</div>
@@ -581,11 +608,13 @@
 
       <div class="foot">
         <section class="card tl">
+          <div class="tlv" id="tlv"><div class="tlin" id="tlin">
           <div class="track" id="track">
             <div class="fill" id="fill" style="width:0"></div>
             <div class="now" id="now"><span class="emoji">👶</span></div>
           </div>
           <div class="ticks" id="ticks"></div>
+          </div></div>
         </section>
         <section class="card week">
           <div class="label" id="weekLabel">Bu hafta</div>
@@ -1086,17 +1115,21 @@
     }
     $('strip').innerHTML = html;
     var st = $('strip'), cur = st.querySelector('.cur');
-    if (cur && st.scrollWidth > st.clientWidth) st.scrollLeft = cur.offsetLeft - st.clientWidth / 2 + cur.offsetWidth / 2;
+    if (SZ.z > 1) stripZoom(SZ.z, 0);
+    if (cur && !st._touched && st.scrollWidth > st.clientWidth) st.scrollLeft = cur.offsetLeft - st.clientWidth / 2 + cur.offsetWidth / 2;
   }
 
   function buildTicks() {
     var ticks = [[0,'0','başlangıç','first'],[14,'14','2. trimester',''],[20,'20','yarı yol','mid'],
                  [28,'28','3. trimester',''],[40,'40','tahmini doğum','last']];
-    var html = '';
+    var html = '', major = {};
     for (var i = 0; i < ticks.length; i++) {
-      html += '<div class="tick ' + ticks[i][3] + '" style="left:' + (ticks[i][0] / 40 * 100) + '%"><b>' +
+      major[ticks[i][0]] = 1;
+      html += '<div class="tick ' + ticks[i][3] + '" data-w="' + ticks[i][0] + '" style="left:' + (ticks[i][0] / 40 * 100) + '%"><b>' +
               ticks[i][1] + '. hafta</b><i>' + ticks[i][2] + '</i></div>';
     }
+    for (var mw = 1; mw < 40; mw++) if (!major[mw])          // yakınlaşınca ara haftalar da görünsün
+      html += '<div class="tick wk off" data-w="' + mw + '" style="left:' + (mw / 40 * 100) + '%"><b>' + mw + '. hafta</b></div>';
     $('ticks').innerHTML = html;
     var track = $('track'), segs = [[14,'1. TRİMESTER'],[28,'2. TRİMESTER'],[40,'3. TRİMESTER']], prev = 0;
     for (var j = 0; j < segs.length; j++) {
@@ -1105,6 +1138,7 @@
       lab.style.left = ((prev + segs[j][0]) / 2 / 40 * 100) + '%';
       lab.style.transform = 'translateX(-50%)';
       lab.textContent = segs[j][1];
+      lab.setAttribute('data-a', prev); lab.setAttribute('data-b', segs[j][0]);
       track.appendChild(lab);
       if (j < 2) {
         var dv = document.createElement('div');
@@ -1115,6 +1149,227 @@
       prev = segs[j][0];
     }
   }
+
+  /* ---------- Parmak hareketleri: sürükle (savrulmalı), iki parmakla kıstır, çift dokun ----------
+     h.start() anlık durumu saklar; h.pan(dx) o andan beri toplam kayma (px); h.pinch(oran, ilkOrta, orta);
+     h.dbl(x); h.wheelZoom(çarpan, x); h.wheelPan(dx). Dikey kaydırma sayfaya kalır (touch-action:pan-y). */
+  function gestures(el, h) {
+    var P = {}, g = null, last = { t: 0, x: 0 }, fling = 0;
+    function rx(e) { var r = el.getBoundingClientRect(); return (e.clientX - r.left) * (el.offsetWidth / (r.width || 1)); }   // sahne ölçekli olabilir
+    function k() { return Object.keys(P); }
+    function begin() {
+      var ids = k(); h.start();
+      if (ids.length >= 2) {
+        var a = P[ids[0]].x, b = P[ids[1]].x;
+        g = { pinch: true, d: Math.max(20, Math.abs(a - b)), mid: (a + b) / 2, moved: true };
+      } else if (ids.length === 1) g = { pinch: false, x: P[ids[0]].x, moved: g ? true : false, vx: 0, lx: P[ids[0]].x, lt: performance.now() };
+    }
+    el.addEventListener('pointerdown', function (e) {
+      if (k().length >= 2 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      cancelAnimationFrame(fling);
+      P[e.pointerId] = { x: rx(e) };
+      try { el.setPointerCapture(e.pointerId); } catch (er) {}
+      begin();
+      restartRotation();
+    });
+    el.addEventListener('pointermove', function (e) {
+      if (!(e.pointerId in P) || !g) return;
+      P[e.pointerId].x = rx(e);
+      var ids = k();
+      if (g.pinch && ids.length >= 2) {
+        var a = P[ids[0]].x, b = P[ids[1]].x;
+        h.pinch(Math.max(20, Math.abs(a - b)) / g.d, g.mid, (a + b) / 2);
+      } else if (!g.pinch) {
+        var x = P[e.pointerId].x, dx = x - g.x, now = performance.now();
+        if (!g.moved && Math.abs(dx) < 8) return;
+        g.moved = true;
+        if (now > g.lt) { g.vx = 0.7 * g.vx + 0.3 * (x - g.lx) / (now - g.lt); g.lx = x; g.lt = now; }
+        h.pan(dx);
+      }
+    });
+    function end(e) {
+      if (!(e.pointerId in P)) return;
+      var x = P[e.pointerId].x, gg = g;
+      delete P[e.pointerId];
+      if (k().length) { g = null; begin(); g.moved = true; return; }
+      g = null;
+      if (!gg) return;
+      if (!gg.moved && e.type === 'pointerup') {
+        if (e.timeStamp - last.t < 320 && Math.abs(x - last.x) < 30) { last.t = 0; if (h.dbl) h.dbl(x); }
+        else last = { t: e.timeStamp, x: x };
+      } else if (!gg.pinch && Math.abs(gg.vx) > 0.25 && performance.now() - gg.lt < 80) {   // savrulma
+        var v = gg.vx, dx = 0, t0 = performance.now();
+        h.start();
+        (function step() {
+          var t = performance.now(), dt = Math.min(32, t - t0); t0 = t;
+          v *= Math.pow(0.94, dt / 16); dx += v * dt;
+          h.pan(dx);
+          if (Math.abs(v) > 0.02) fling = requestAnimationFrame(step);
+        })();
+      }
+      restartRotation();
+    }
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('wheel', function (e) {
+      if (e.ctrlKey) h.wheelZoom(Math.exp(-e.deltaY * 0.01), rx(e));
+      else if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) h.wheelPan(-e.deltaX);
+      else return;
+      e.preventDefault();
+    }, { passive: false });
+  }
+
+  /* ---------- Trimester çubuğu: açılışta 3. trimester, yakınlaştırılıp kaydırılır ---------- */
+  var TLV = { a: 28, b: 40, a0: 0, s0: 0 };
+  function tlPad() { return parseFloat(getComputedStyle($('tlv')).paddingLeft) || 0; }
+  function tlSet(a, span) {
+    span = Math.max(4, Math.min(40, span));
+    a = Math.max(0, Math.min(40 - span, a));
+    TLV.a = a; TLV.b = a + span;
+    tlLayout();
+  }
+  function tlLayout() {
+    var a = TLV.a, b = TLV.b, span = b - a, vw = $('tlv'), W = $('tlin').clientWidth || 1;
+    $('tlin').style.width = (40 / span * 100) + '%';
+    $('tlin').style.marginLeft = (-a / span * 100) + '%';
+    vw.classList.toggle('zl', a > 0.01); vw.classList.toggle('zr', b < 39.99);
+    var full = $('tlv').clientWidth - 2 * tlPad(), pxw = full / span;   // bir haftanın piksel genişliği
+    var step = [1, 2, 4, 8].filter(function (q) { return q * pxw >= (isMobile ? 62 : 120); })[0] || 8;
+    var shown = [];
+    Array.prototype.forEach.call($('ticks').children, function (t) {
+      var w = +t.getAttribute('data-w'), f = (w - a) / span, minor = t.classList.contains('wk');
+      if (minor) {
+        var ok = w % step === 0 && f > -0.02 && f < 1.02;
+        if (ok) for (var i = 0; i < 5; i++) {          // ana etikete çok yakınsa gizle
+          var mj = [0, 14, 20, 28, 40][i];
+          if ((mj !== 20 || !isMobile) && Math.abs(mj - w) * pxw < (isMobile ? 56 : 130)) ok = false;
+        }
+        t.classList.toggle('off', !ok);
+      }
+      // kenardakiler içeri yaslansın
+      t.style.visibility = f < -0.02 || f > 1.02 ? 'hidden' : '';   // görünen aralığın dışındakiler kenardan taşmasın
+      var cls = f < 0.06 ? 'first' : f > 0.94 ? 'last' : '';
+      t.classList.toggle('first', cls === 'first'); t.classList.toggle('last', cls === 'last');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#track .seglabel'), function (l) {
+      var s0 = Math.max(a, +l.getAttribute('data-a')), s1 = Math.min(b, +l.getAttribute('data-b'));
+      l.style.left = ((s0 + s1) / 2 / 40 * 100) + '%';
+      l.style.visibility = (s1 - s0) * pxw > l.offsetWidth + 16 ? '' : 'hidden';
+    });
+  }
+  function tlTo(a, span) {                     // yumuşak geçiş
+    var fa = TLV.a, fs = TLV.b - TLV.a, t0 = performance.now();
+    (function step() {
+      var k = Math.min(1, (performance.now() - t0) / 350), e = 1 - Math.pow(1 - k, 3);
+      tlSet(fa + (a - fa) * e, fs + (span - fs) * e);
+      if (k < 1) requestAnimationFrame(step);
+    })();
+  }
+  gestures($('tlv'), {
+    start: function () { TLV.a0 = TLV.a; TLV.s0 = TLV.b - TLV.a; },
+    pan: function (dx) { var W = $('tlv').clientWidth - 2 * tlPad(); tlSet(TLV.a0 - dx / W * TLV.s0, TLV.s0); },
+    pinch: function (r, m0, m) {
+      var W = $('tlv').clientWidth - 2 * tlPad(), sp = Math.max(4, Math.min(40, TLV.s0 / r)), wk = TLV.a0 + (m0 - tlPad()) / W * TLV.s0;
+      tlSet(wk - (m - tlPad()) / W * sp, sp);
+    },
+    dbl: function () { if (TLV.a === 28 && TLV.b === 40) tlTo(0, 40); else tlTo(28, 12); },
+    wheelZoom: function (f, x) {
+      var W = $('tlv').clientWidth - 2 * tlPad(), sp = TLV.b - TLV.a, ns = Math.max(4, Math.min(40, sp / f)), wk = TLV.a + (x - tlPad()) / W * sp;
+      tlSet(wk - (x - tlPad()) / W * ns, ns);
+    },
+    wheelPan: function (dx) { var W = $('tlv').clientWidth - 2 * tlPad(), sp = TLV.b - TLV.a; tlSet(TLV.a - dx / W * sp, sp); }
+  });
+
+  /* ---------- Hafta hafta şeridi: kaydır, iki parmakla yakınlaştır ---------- */
+  var SZ = { z: 1, z0: 1, s0: 0, fw0: 0 };
+  function stripBase() {                       // yakınlaştırma yokken bir haftanın genişliği
+    var st = $('strip');
+    if (isMobile) return { fw: 42, fe: 26, fb: 13, fc: 60, fce: 38, gap: 6 };
+    return { fw: Math.max(20, (st.clientWidth - 80) / 36), fe: 25, fb: 16, fc: 80, fce: 48, gap: 12 };
+  }
+  function stripZoom(z, anchor) {             // anchor: ekranda yerinde kalacak nokta (px)
+    var st = $('strip'), base = stripBase(), zmax = isMobile ? 2.3 : Math.max(1, 110 / base.fw);
+    z = Math.max(1, Math.min(zmax, z));
+    var fw = base.fw * z, oldW = st.scrollWidth, content = st.scrollLeft + anchor;
+    SZ.z = z;
+    if (z <= 1.001 && !isMobile) { st.classList.remove('z'); st.removeAttribute('style'); return; }
+    st.classList.add('z');
+    var ez = Math.min(z, 2.2);
+    st.style.setProperty('--fw', fw + 'px');
+    st.style.setProperty('--fe', base.fe * ez + 'px');
+    var fb = base.fb * Math.min(z, 1.4);
+    st.style.setProperty('--fb', fb + 'px');
+    st.style.setProperty('--fcb', (fb * 1.35 + base.gap - 3) + 'px');   // daire, emojinin arkasında kalsın
+    st.style.setProperty('--fc', Math.max(base.fc, fw * 1.35) + 'px');
+    st.style.setProperty('--fce', Math.max(base.fce, base.fe * ez * 1.6) + 'px');
+    st.scrollLeft = content * st.scrollWidth / oldW - anchor;
+  }
+  gestures($('strip'), {
+    start: function () { var st = $('strip'); SZ.s0 = st.scrollLeft; SZ.z0 = SZ.z; st._touched = true; },
+    pan: function (dx) { $('strip').scrollLeft = SZ.s0 - dx; },
+    pinch: function (r, m0, m) {
+      var st = $('strip');
+      st.scrollLeft = SZ.s0; stripZoom(SZ.z0, m0);   // başlangıç durumundan hesapla
+      stripZoom(SZ.z0 * r, m0);
+      st.scrollLeft += m0 - m;
+    },
+    dbl: function (x) { stripZoom(SZ.z > 1.3 ? 1 : 2.2, x); },
+    wheelZoom: function (f, x) { stripZoom(SZ.z * f, x); },
+    wheelPan: function (dx) { $('strip').scrollLeft -= dx; }
+  });
+
+  /* ---------- Halka: parmakla çevir, o günün haftası/tarihi görünsün; bırakınca bugüne döner ---------- */
+  var RG = { on: false, f: 0, back: 0 };
+  function ringShow(f) {
+    var d = f * 280, day = addDays(start, Math.floor(d)), dd = Math.floor(d), wk = Math.floor(dd / 7), dy = dd - wk * 7;
+    RG.f = f;
+    $('arc').setAttribute('stroke-dashoffset', (1118.4 * (1 - f)).toFixed(2));
+    var an = f * 2 * Math.PI;
+    $('knob').setAttribute('cx', (205 + 178 * Math.sin(an)).toFixed(1));
+    $('knob').setAttribute('cy', (205 - 178 * Math.cos(an)).toFixed(1));
+    $('ringLabel').textContent = fmt(day, false).replace(/ \d{4}$/, '') + (dd === Math.floor((Date.now() - start) / DAY) ? ' · bugün' : '');
+    $('pctMain').textContent = (f * 100).toFixed(1).replace('.', ',');
+    $('ga').textContent = wk + ' hafta ' + dy + ' gün';
+    $('gaM').textContent = monthsDays(start, day) || '0 gün';
+    $('tri').textContent = (dd < 98 ? 1 : dd < 196 ? 2 : 3) + '. trimester';
+    $('month').textContent = Math.min(9, Math.floor(dd / 30.44) + 1) + '. ay';
+    $('dayn').textContent = dd + '. gün';
+  }
+  function ringAngle(e) {
+    var r = $('ringbox').getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+    var a = Math.atan2(x, -y) / (2 * Math.PI);    // tepeden saat yönünde 0–1
+    return a < 0 ? a + 1 : a;
+  }
+  $('ringbox').addEventListener('pointerdown', function (e) {
+    if (isBorn() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    clearTimeout(RG.back);
+    try { $('ringbox').setPointerCapture(e.pointerId); } catch (er) {}
+    if (!RG.on) RG.f = Math.max(0, Math.min(1, (Date.now() - start) / TOTAL));
+    RG.on = true; RG.id = e.pointerId;
+    $('ringbox').classList.add('drag');
+    var a = ringAngle(e);
+    if (Math.abs(a - RG.f) > 0.5) a = RG.f > 0.5 ? 1 : 0;   // tepe noktasından atlamasın
+    ringShow(a);
+    restartRotation();
+  });
+  $('ringbox').addEventListener('pointermove', function (e) {
+    if (!RG.on || e.pointerId !== RG.id || !$('ringbox').classList.contains('drag')) return;
+    var a = ringAngle(e);
+    if (a - RG.f > 0.5) a = 0; else if (RG.f - a > 0.5) a = 1;   // 0 ile 1 arasında kalsın
+    ringShow(a);
+  });
+  function ringUp(e) {
+    if (!RG.on || e.pointerId !== RG.id) return;
+    RG.id = null;
+    clearTimeout(RG.back);
+    RG.back = setTimeout(function () {         // biraz bekle, sonra bugüne dön
+      $('ringbox').classList.remove('drag');
+      RG.on = false; $('ringLabel').textContent = 'Tamamlanan';
+      lastDay = ''; render();
+    }, 1600);
+  }
+  $('ringbox').addEventListener('pointerup', ringUp);
+  $('ringbox').addEventListener('pointercancel', ringUp);
 
   /* ==== ULTRASON RAPORLARI ====  yeni rapor gelince sona ekle; site en sonuncuyu gösterir */
   var SCANS = [
@@ -1135,7 +1390,7 @@
   function precise(now) {
     var ms = now - start;
     var pct = isBorn() ? 100 : Math.max(0, Math.min(100, ms / TOTAL * 100));
-    $('arc').setAttribute('stroke-dashoffset', (1118.4 * (1 - pct / 100)).toFixed(2));
+    if (!RG.on) $('arc').setAttribute('stroke-dashoffset', (1118.4 * (1 - pct / 100)).toFixed(2));
     $('fill').style.width = pct + '%';
     $('now').style.left = pct + '%';
     if (isBorn()) return;
@@ -1201,8 +1456,7 @@
     var ms = Date.now() - start;
     var s = Math.max(0, Math.min(100, ms / TOTAL * 100)).toFixed(6).replace('.', ',');   // ör. 60,723451
     var cut = s.indexOf(',') + 3;
-    setText($('pctMain'), s.substring(0, cut));
-    setDigits($('pctTail'), s.substring(cut));
+    if (!RG.on) { setText($('pctMain'), s.substring(0, cut)); setDigits($('pctTail'), s.substring(cut)); }
     if (isMobile) { setText($('heroPctMain'), s.substring(0, cut)); setDigits($('heroPctTail'), s.substring(cut)); }
     setDigits($('beatsTotal'), thousands(Math.round(beatsAt(ms / DAY))));
     // Pazartesi 00:00'dan ve ayın 1'i 00:00'dan şu ana kadarki artış
@@ -1804,6 +2058,8 @@
       lastDay = '';                 // grafikleri yeni ölçüye göre yeniden çiz
       if (started) render();
     }
+    tlLayout();
+    if (SZ.z > 1) stripZoom(SZ.z, 0);
     if (m) return;
     var s = Math.min(w / 1920, h / 1080);
     var ox = (w - 1920 * s) / 2 + shiftX, oy = (h - 1080 * s) / 2 + shiftY;
@@ -2794,6 +3050,7 @@
 
 
   buildTicks();
+  tlLayout();
   fit();
   window.addEventListener('resize', fit);
   started = true;
