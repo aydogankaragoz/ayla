@@ -728,6 +728,10 @@
   if (qp('bornCm')) CONFIG.bornCm = parseFloat(qp('bornCm')) || 0;
 
   var DAY = 864e5, TOTAL = 280 * DAY;
+  /* Halka çevrilirken bütün kartlar o günü gösterir: VT o anki "sanal şimdi" (ms), yoksa gerçek saat */
+  var VT = null;
+  function nowMs() { return VT !== null ? VT : Date.now(); }
+  function nowDate() { return new Date(nowMs()); }
   var MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   var DAYS = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
   var SVGNS = 'http://www.w3.org/2000/svg';
@@ -1321,19 +1325,16 @@
   /* ---------- Halka: parmakla çevir, o günün haftası/tarihi görünsün; bırakınca bugüne döner ---------- */
   var RG = { on: false, f: 0, back: 0 };
   function ringShow(f) {
-    var d = f * 280, day = addDays(start, Math.floor(d)), dd = Math.floor(d), wk = Math.floor(dd / 7), dy = dd - wk * 7;
+    var d = f * 280, day = addDays(start, Math.floor(d)), dd = Math.floor(d);
     RG.f = f;
-    $('arc').setAttribute('stroke-dashoffset', (1118.4 * (1 - f)).toFixed(2));
     var an = f * 2 * Math.PI;
     $('knob').setAttribute('cx', (205 + 178 * Math.sin(an)).toFixed(1));
     $('knob').setAttribute('cy', (205 - 178 * Math.cos(an)).toFixed(1));
     $('ringLabel').textContent = fmt(day, false).replace(/ \d{4}$/, '') + (dd === Math.floor((Date.now() - start) / DAY) ? ' · bugün' : '');
-    $('pctMain').textContent = (f * 100).toFixed(1).replace('.', ',');
-    $('ga').textContent = wk + ' hafta ' + dy + ' gün';
-    $('gaM').textContent = monthsDays(start, day) || '0 gün';
-    $('tri').textContent = (dd < 98 ? 1 : dd < 196 ? 2 : 3) + '. trimester';
-    $('month').textContent = Math.min(9, Math.floor(dd / 30.44) + 1) + '. ay';
-    $('dayn').textContent = dd + '. gün';
+    VT = start.getTime() + Math.min(f * TOTAL, TOTAL - 1);
+    var wk = f * 40, sp = TLV.b - TLV.a, m = Math.min(1.5, sp * 0.1);   // trimester çubuğu bebeği takip etsin
+    if (wk < TLV.a + m) tlSet(wk - m, sp); else if (wk > TLV.b - m) tlSet(wk + m - sp, sp);
+    if (!RG.raf) RG.raf = requestAnimationFrame(function () { RG.raf = 0; if (VT !== null) render(); });   // kare başına bir kez
   }
   function ringAngle(e) {
     var r = $('ringbox').getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
@@ -1344,7 +1345,7 @@
     if (isBorn() || (e.pointerType === 'mouse' && e.button !== 0)) return;
     clearTimeout(RG.back);
     try { $('ringbox').setPointerCapture(e.pointerId); } catch (er) {}
-    if (!RG.on) RG.f = Math.max(0, Math.min(1, (Date.now() - start) / TOTAL));
+    if (!RG.on) { RG.f = Math.max(0, Math.min(1, (Date.now() - start) / TOTAL)); RG.tl = [TLV.a, TLV.b - TLV.a]; }
     RG.on = true; RG.id = e.pointerId;
     $('ringbox').classList.add('drag');
     var a = ringAngle(e);
@@ -1364,7 +1365,8 @@
     clearTimeout(RG.back);
     RG.back = setTimeout(function () {         // biraz bekle, sonra bugüne dön
       $('ringbox').classList.remove('drag');
-      RG.on = false; $('ringLabel').textContent = 'Tamamlanan';
+      RG.on = false; VT = null; $('ringLabel').textContent = 'Tamamlanan';
+      if (RG.tl) tlTo(RG.tl[0], RG.tl[1]);    // çubuk eski görünümüne dönsün
       lastDay = ''; render();
     }, 1600);
   }
@@ -1390,7 +1392,7 @@
   function precise(now) {
     var ms = now - start;
     var pct = isBorn() ? 100 : Math.max(0, Math.min(100, ms / TOTAL * 100));
-    if (!RG.on) $('arc').setAttribute('stroke-dashoffset', (1118.4 * (1 - pct / 100)).toFixed(2));
+    $('arc').setAttribute('stroke-dashoffset', (1118.4 * (1 - pct / 100)).toFixed(2));
     $('fill').style.width = pct + '%';
     $('now').style.left = pct + '%';
     if (isBorn()) return;
@@ -1453,14 +1455,14 @@
   }
 
   function live() {
-    var ms = Date.now() - start;
+    var ms = nowMs() - start;
     var s = Math.max(0, Math.min(100, ms / TOTAL * 100)).toFixed(6).replace('.', ',');   // ör. 60,723451
     var cut = s.indexOf(',') + 3;
-    if (!RG.on) { setText($('pctMain'), s.substring(0, cut)); setDigits($('pctTail'), s.substring(cut)); }
+    setText($('pctMain'), s.substring(0, cut)); setDigits($('pctTail'), s.substring(cut));
     if (isMobile) { setText($('heroPctMain'), s.substring(0, cut)); setDigits($('heroPctTail'), s.substring(cut)); }
     setDigits($('beatsTotal'), thousands(Math.round(beatsAt(ms / DAY))));
     // Pazartesi 00:00'dan ve ayın 1'i 00:00'dan şu ana kadarki artış
-    var nowD = new Date(), gNow = gAt(Math.max(0, ms / DAY));
+    var nowD = nowDate(), gNow = gAt(Math.max(0, ms / DAY));
     var monday = addDays(midnight(nowD), -((nowD.getDay() + 6) % 7));
     var first = new Date(nowD.getFullYear(), nowD.getMonth(), 1);
     liveNum($('nToday'), gNow - gAt((midnight(nowD) - start) / DAY), 4, 0, 'g', '+');
@@ -1771,15 +1773,15 @@
     var next = (SYNODIC / 2 - moonAge(from) + SYNODIC) % SYNODIC, span = (to - from) / DAY;
     return span < next ? 0 : Math.floor((span - next) / SYNODIC) + 1;
   }
-  function daysLeft() { return diffDays(due, midnight(new Date())); }
+  function daysLeft() { return diffDays(due, midnight(nowDate())); }
   function birthDay() { return isBorn() ? born : due; }
-  function sinceKnown() { return (Date.now() - KNOWN) / DAY; }
+  function sinceKnown() { return (nowMs() - KNOWN) / DAY; }
   var FACTS = [
     { id: 'name', e: '✨', open: 'name', after: 1, t: function () { return isAyla ? 'Aydoğan + Lale = Ayla. Nasıl mı?' : null; } },
     { id: 'halo', e: '🌙', after: 1, t: function () { return isAyla ? 'Ayla, ayın çevresindeki ışık halkası demek' : null; } },
-    { id: 'moon', e: function () { return MOON_E[moonIdx(Date.now())]; }, t: function () {
-        var n = fullMoonsUntil(Date.now(), due.getTime());
-        return n > 0 ? 'Bu gece gökte ' + MOONS[moonIdx(Date.now())] + ', doğuma ' + n + ' dolunay kaldı' : null; } },
+    { id: 'moon', e: function () { return MOON_E[moonIdx(nowMs())]; }, t: function () {
+        var n = fullMoonsUntil(nowMs(), due.getTime());
+        return n > 0 ? 'Bu gece gökte ' + MOONS[moonIdx(nowMs())] + ', doğuma ' + n + ' dolunay kaldı' : null; } },
     { id: 'moonBirth', e: function () { return MOON_E[moonIdx(due.getTime() + DAY * 0.9)]; }, t: function () {
         return daysLeft() > 0 ? 'Tahmini doğum gecesi gökte ' + MOONS[moonIdx(due.getTime() + DAY * 0.9)] + ' olacak' : null; } },
     { id: 'known', e: '💌', after: 1, t: function () { return isAyla && sinceKnown() >= 0 ? fmtShort(KNOWN) + ': varlığını öğrendik, ' + Math.floor(sinceKnown()) + ' gün oldu' : null; } },
@@ -1787,24 +1789,24 @@
         var g0 = gAt((SEX_KNOWN - start) / DAY);
         return isAyla && g0 ? fmtShort(SEX_KNOWN) + ': kız olduğunu öğrendik, ' + Math.round(g0) + ' gramdı' : null; } },
     { id: 'times', e: '📈', t: function () {
-        var g0 = gAt((SEX_KNOWN - start) / DAY), g1 = gAt((Date.now() - start) / DAY);
+        var g0 = gAt((SEX_KNOWN - start) / DAY), g1 = gAt((nowMs() - start) / DAY);
         return isAyla && g0 && g1 / g0 >= 2 ? 'Ağırlığı ' + fmtShort(SEX_KNOWN) + '’tan beri ' + Math.round(g1 / g0) + ' katına çıktı' : null; } },
     { id: 'beats', e: '💗', t: function () {
-        var n = beatsAt((Date.now() - start) / DAY) - beatsAt((KNOWN - start) / DAY);
+        var n = beatsAt((nowMs() - start) / DAY) - beatsAt((KNOWN - start) / DAY);
         return isAyla && n >= 1e6 ? 'Öğrendiğimizden beri kalbi ' + Math.round(n / 1e6) + ' milyon kez attı' : null; } },
     { id: 'bread', e: '🥖', t: function () {
-        var g = gAt((Date.now() - start) / DAY);
+        var g = gAt((nowMs() - start) / DAY);
         return g >= 100 ? 'Şu an ' + dec(g / 200, 1) + ' ekmek ağırlığında' : null; } },
     { id: 'sleep', e: '😴', t: function () { var n = daysLeft(); return n > 1 ? 'Doğuma ' + n + ' uyku kaldı' : null; } },
     { id: 'bday', e: '🎂', after: 1, t: function () {
         var d = birthDay(), b = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate());
-        return b > new Date() ? 'İlk yaş günü: ' + fmt(b, true) : null; } },
+        return b > nowDate() ? 'İlk yaş günü: ' + fmt(b, true) : null; } },
     { id: 'adult', e: '🎓', after: 1, t: function () {
         var d = birthDay();
         return '18 yaşına ' + fmt(new Date(d.getFullYear() + 18, d.getMonth(), d.getDate()), true) + ' günü basacak'; } },
     { id: 'usKg', e: '🩻', t: function () {
         var sc = SCANS[SCANS.length - 1];
-        return sc && daysLeft() > 0 ? fmtShort(parse(sc.date)) + ' ultrasonunda ' + sc.efw + ' gramdı, şimdi ~' + grams(gAt((Date.now() - start) / DAY)) : null; } },
+        return sc && daysLeft() > 0 ? fmtShort(parse(sc.date)) + ' ultrasonunda ' + sc.efw + ' gramdı, şimdi ~' + grams(gAt((nowMs() - start) / DAY)) : null; } },
     { id: 'usBone', e: '🦴', t: function () {
         var sc = SCANS[SCANS.length - 1], fl = sc && sc.bio.filter(function (b) { return b[0] === 'FL'; })[0];
         return fl && daysLeft() > 0 ? 'Ultrasonda uyluk kemiği ' + dec(fl[2] / 10, 1) + ' cm’di, bir ataş boyu' : null; } },
@@ -1814,9 +1816,9 @@
         return sc && /arka/.test(sc.placenta) && daysLeft() > 0 ? 'Plasentası arkada; bu yüzden tekmeleri önden daha net hissedilir' : null; } },
     { id: 'nipt', e: '🧬', t: function () { return daysLeft() > 0 ? 'Genetik taramada 31 testin hepsi düşük risk çıktı' : null; } },
     { id: 'heartx2', e: '💓', t: function () { return daysLeft() > 0 ? 'Kalbi seninkinden neredeyse iki kat hızlı atıyor' : null; } },
-    { id: 'taste', e: '🍓', t: function () { return daysLeft() > 0 && (Date.now() - start) / DAY >= 21 * 7 ? 'Annenin yediklerinin tadını amniyon sıvısından alıyor' : null; } },
-    { id: 'hear', e: '👂', t: function () { return daysLeft() > 0 && (Date.now() - start) / DAY >= 24 * 7 ? 'Sesinizi duyabiliyor; doğunca en çok sizin sesinizi tanıyacak' : null; } },
-    { id: 'prints', e: '🖐️', after: 1, t: function () { return (Date.now() - start) / DAY >= 17 * 7 ? 'Parmak izleri oluştu; dünyada yalnızca ona ait' : null; } },
+    { id: 'taste', e: '🍓', t: function () { return daysLeft() > 0 && (nowMs() - start) / DAY >= 21 * 7 ? 'Annenin yediklerinin tadını amniyon sıvısından alıyor' : null; } },
+    { id: 'hear', e: '👂', t: function () { return daysLeft() > 0 && (nowMs() - start) / DAY >= 24 * 7 ? 'Sesinizi duyabiliyor; doğunca en çok sizin sesinizi tanıyacak' : null; } },
+    { id: 'prints', e: '🖐️', after: 1, t: function () { return (nowMs() - start) / DAY >= 17 * 7 ? 'Parmak izleri oluştu; dünyada yalnızca ona ait' : null; } },
     { id: 'bones', e: '🦴', after: 1, t: function () { return 'Bebekler 300 kadar kemikle doğar; bazıları büyüdükçe birleşip 206’ya iner'; } },
     { id: 'world', e: '🌍', t: function () { return daysLeft() > 0 ? 'Doğduğu gün dünyada onunla birlikte yaklaşık 370 bin bebek doğacak' : null; } },
     { id: 'exact', e: '🎯', t: function () { return daysLeft() > 0 ? 'Bebeklerin %5 kadarı tam tahmini günde doğar' : null; } },
@@ -2022,14 +2024,15 @@
   $('fact').addEventListener('click', function () { if (cur && cur.open) inOpen(cur.open); else factNext(); });
 
   function render() {
-    var now = new Date();
-    applyTheme(now);
-    var h = now.getHours(), m = now.getMinutes();
+    var real = new Date(), now = nowDate();
+    applyTheme(real);
+    var h = real.getHours(), m = real.getMinutes();
     $('time').textContent = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
-    var key = midnight(now).getTime() + '-' + now.getHours();   // grafikler saatte bir tazelenir
+    var key = VT !== null ? 'v' + midnight(now).getTime()        // halka çevrilirken: gün değişince
+                          : midnight(now).getTime() + '-' + now.getHours();   // grafikler saatte bir tazelenir
     if (key !== lastDay) { lastDay = key; daily(now); }
     precise(now);
-    if (!isBorn()) { live(); updateHeartBadge(); checkMarks(now); checkVisit(now); }
+    if (!isBorn()) { live(); updateHeartBadge(); if (VT === null) { checkMarks(now); checkVisit(now); } }
   }
 
   /* ---------- Sayfa geçişi ---------- */
@@ -2086,12 +2089,12 @@
     }
     return HR_PTS[HR_PTS.length - 1][1];
   }
-  function baseBpm() { return fhr((new Date() - start) / DAY); }
+  function baseBpm() { return fhr((nowMs() - start) / DAY); }
   function updateHeartBadge() {
     var b = Math.round(baseBpm());
     $('bpm').textContent = b || '–';
     if (b) $('hbIcon').style.animationDuration = (60 / b).toFixed(3) + 's';
-    $('usWk').textContent = Math.floor((new Date() - start) / DAY / 7);
+    $('usWk').textContent = Math.floor((nowMs() - start) / DAY / 7);
   }
 
   /* ---------- Titreşim ----------
