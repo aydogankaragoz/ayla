@@ -1474,10 +1474,19 @@
     function inBox(x, y) { for (var q = 0; q < boxes.length; q++) { var o = boxes[q]; if (x > o.left && x < o.right && y > o.top && y < o.bottom) return true; } return false; }
     for (var i = 0; i < 280; i++) {
       var s = SKY.stars[i], on = Math.max(0, Math.min(1, n - i)), x = s.x * w, y = s.y * h;
-      var tw = SKY.calm ? 1 : .72 + .28 * Math.sin(ts * s.sp + s.ph);
-      var al = (light ? .07 + on * .3 * tw : .08 + on * .5 * tw) * (inBox(x, y) ? .22 : 1);   // kartların içinde yazıyı kirletmesin
+      var tw = SKY.calm ? 1 : .6 + .4 * Math.sin(ts * s.sp * 1.7 + s.ph);             // her yıldız kendi ritminde, 2–6 sn'de bir
+      // ara sıra kısa parlama: keskin bir tepe, her yıldız 7–20 sn'de bir; gökte hep birkaç tanesi parlıyor
+      var fl = SKY.calm ? 0 : on * Math.pow(Math.max(0, Math.sin(ts * (.32 + (s.ph * 13.7 % 1) * .55) + s.sp * 31.3)), 14);
+      var box = inBox(x, y), dimf = box ? .22 : 1;                                      // kartların içinde yazıyı kirletmesin
+      var al = Math.min(1, (light ? .07 + on * .3 * tw + fl * .35 : .08 + on * .5 * tw + fl * .42) * dimf);
+      var sr = s.r * unit * (1 + on * .35 + fl * .7);
+      if (fl > .08 && !box) {                                                          // parlayana yumuşak bir ışık halesi
+        var gl = ctx.createRadialGradient(x, y, 0, x, y, sr * 5);
+        gl.addColorStop(0, 'rgba(' + star + ',' + (fl * (light ? .16 : .22)).toFixed(3) + ')'); gl.addColorStop(1, 'rgba(' + star + ',0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y, sr * 5, 0, 6.2832); ctx.fill();
+      }
       ctx.fillStyle = 'rgba(' + star + ',' + al.toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(x, y, s.r * unit * (1 + on * .35), 0, 6.2832); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, sr, 0, 6.2832); ctx.fill();
     }
     var today = Math.ceil(n) - 1;                                         // bugünün yıldızı: pembe hale, nabız gibi
     while (today >= 0 && inBox(SKY.stars[today].x * w, SKY.stars[today].y * h)) today--;   // kart altındaysa açıkta kalan en yenisi
