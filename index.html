@@ -78,7 +78,8 @@
   .unit{font-size:38px;font-weight:800;margin-top:8px}
   .minor{font-size:25px;color:var(--muted);margin-top:10px;font-weight:600}
   .due{margin-top:auto;padding-top:18px;border-top:1px solid var(--line)}
-  .due .v{font-size:38px;font-weight:800;margin-top:10px}
+  .due .v{font-size:34px;font-weight:800;margin-top:10px}
+  html:not(.m) .due .v{white-space:nowrap}   /* TV'de "28 Ağustos 2027, Cumartesi" bile tek satıra sığar */
   .due .s{font-size:24px;color:var(--muted);margin-top:6px;font-weight:600}
 
   .center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
@@ -150,9 +151,9 @@
   .row2{display:grid;grid-template-columns:1.45fr 1fr;grid-column-gap:40px;min-height:0}
   .chartcard{padding:34px 40px 26px;display:flex;flex-direction:column}
   .chead{display:flex;justify-content:space-between;align-items:baseline}
-  .ctitle{font-size:30px;font-weight:800;margin-top:8px}
+  .ctitle{font-size:30px;font-weight:800;margin-top:8px;text-wrap:balance}
   .cnote{font-size:20px;color:var(--muted);font-weight:600}
-  .csub{font-size:21px;color:var(--mint);font-weight:700;margin-top:6px}
+  .csub{font-size:21px;color:var(--mint);font-weight:700;margin-top:6px;text-wrap:pretty}
   .chart{flex:1;min-height:0;margin-top:14px}
   .chart svg{width:100%;height:100%;display:block;overflow:visible}
   .axis{font-family:Nunito,Arial,sans-serif;font-size:19px;font-weight:700;fill:var(--dim)}
@@ -409,7 +410,8 @@
   /* Özette olan sayaç, kartta tekrar etmesin */
   html.m .count>.label,html.m .count .huge,html.m .count .unit,html.m .count .minor{display:none}
   html.m .count .due{margin:0;padding:0;border:0}
-  @media (max-width:359px){ html.m h1{font-size:23px} html.m h1 .heart{font-size:19px} html.m .photo{width:60px;height:60px;margin-right:12px} html.m .hb .u{display:none} }
+  @media (max-width:359px){ html.m h1{font-size:23px} html.m h1 .heart{font-size:19px} html.m .photo{width:60px;height:60px;margin-right:12px} html.m .hb .u{display:none}
+    html.m .hb{padding:9px 4px} html.m .hb .emoji{font-size:22px;margin-right:6px} html.m .hb i{font-size:10.5px;letter-spacing:.2px} }
 
   /* ===== Kilometre taşı kutlaması ===== */
   .cele{position:fixed;left:50%;bottom:7vh;z-index:40;display:flex;align-items:center;width:-webkit-max-content;width:max-content;max-width:92vw;
@@ -454,7 +456,7 @@
   .nameb:focus:not(:focus-visible),.fact:focus:not(:focus-visible),.signb:focus:not(:focus-visible){outline:none}
   html.m .fact{align-items:flex-start;min-height:38px;margin-top:6px;font-size:14px;line-height:19px;white-space:normal}
   html.m .fact .emoji{font-size:17px;line-height:19px;margin-right:6px}
-  html.m .factgo{margin-left:4px}
+  html.m .factgo{margin-left:4px;align-self:flex-end}
   html.m .signb{min-height:36px;padding-top:8px}
 
   .inc{max-width:940px;max-height:100%;overflow-y:auto;overscroll-behavior:contain}
@@ -1033,6 +1035,7 @@
       el('circle', { cx: mx, cy: my, r: 6, fill: V('--mint'), stroke: V('--bg1'), 'stroke-width': 2 }, svg);
       var nearEnd = right && mx > L + pw * .8;     // sağ kenara taşmasın: grafiğin sağına yasla, eğrinin altında kalsın
       if (nearEnd && isMobile) return;             // dar ekranda yer yok, nokta yeter
+      if (right && isMobile && mx + 80 > L + pw) return;   // etiket sağdan taşacaksa: nokta yeter
       var tx = nearEnd ? L + pw : (right ? mx + 14 : mx - 14), anchor = right && !nearEnd ? 'start' : 'end', y0 = right ? my + 24 : my - 28;
       el('text', { x: tx, y: y0, 'text-anchor': anchor, 'class': 'dbl' }, svg, grams(gAt(d)));
       el('text', { x: tx, y: y0 + (isMobile ? 13 : 22), 'text-anchor': anchor, 'class': 'dsub' }, svg, sub);
@@ -1110,7 +1113,7 @@
       el('line', { x1: curX, x2: curX, y1: ly + 12, y2: curY - 8, stroke: A('--pk', .6), 'stroke-width': 2, 'stroke-dasharray': '3 5' }, svg);
       el('text', { x: curX, y: ly, 'text-anchor': anchor, 'class': 'dlabel' }, svg, 'Bu hafta +' + curVal + ' g');
     }
-    $('gTitle').textContent = 'En hızlı büyüme ' + peak + '. haftada: +' + Math.round(peakVal) + ' g';
+    $('gTitle').textContent = 'En hızlı büyüme ' + peak + '. haftada: +' + Math.round(peakVal) + ' g';
 
     inspectable(box, { L: L, pw: pw, T: T, ph: ph, W: c.W, H: c.H, pick: function (px) {
       var w = Math.max(w0, Math.min(w1, Math.floor(va + (px - L) / pw * (vb - va)) + 1));
