@@ -41,6 +41,9 @@
   html,body{width:100%;height:100%;overflow:hidden;background:var(--bg1);color:var(--ink);
     font-family:Nunito,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
   body{background:linear-gradient(160deg,var(--bg1),var(--bg2))}
+  /* Gökyüzü: geçen her gün bir yıldız yanar, ay tamamlanan kadar dolar (Ayla = ay halesi) */
+  #sky{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;display:block}
+  html[data-night] #sky{opacity:.5}
   ::selection{background:rgba(var(--pk),.35);color:var(--ink)}
   .emoji{font-family:"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif;line-height:1}
 
@@ -78,6 +81,15 @@
   .unit{font-size:38px;font-weight:800;margin-top:8px}
   .minor{font-size:25px;color:var(--muted);margin-top:10px;font-weight:600}
   .due{margin-top:auto;padding-top:18px;border-top:1px solid var(--line)}
+  /* TV: geri sayım kartın tek sesi; "gün kaldı" sayının yanında, satır kazanılıp sayı büyür */
+  html:not(.m) .count{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto 1fr;align-items:baseline}
+  html:not(.m) .count>.label,html:not(.m) .count .minor,html:not(.m) .count .due{grid-column:1 / 3}
+  html:not(.m) .count .huge{font-size:184px;letter-spacing:-6px;line-height:.9;margin-top:6px}
+  html:not(.m) .count .unit{margin:0 0 0 18px;font-size:36px;line-height:1.1}
+  html:not(.m) .count .minor{margin-top:6px}
+  html:not(.m) .count .due{align-self:end}
+  /* Akan küçük haneler canlılığı taşır ama ana sayıyla yarışmasın */
+  .pct .tail,.tl2{opacity:.62}
   .due .v{font-size:34px;font-weight:800;margin-top:10px}
   html:not(.m) .due .v{white-space:nowrap}   /* TV'de "28 Ağustos 2027, Cumartesi" bile tek satıra sığar */
   .due .s{font-size:24px;color:var(--muted);margin-top:6px;font-weight:600}
@@ -531,6 +543,7 @@
 </head>
 <body>
 
+<canvas id="sky" aria-hidden="true"></canvas>
 <div id="stage">
   <header>
     <div class="who">
@@ -1397,6 +1410,97 @@
                'Rahim atardamarı akımı'],
       placenta: 'arka duvarda' }
   ];
+  /* ---------- Gökyüzü: 280 yıldız, her gün biri yanar; ay tamamlanan kadar dolar ---------- */
+  var SKY = { cv: $('sky'), want: 0, shown: 0, w: 0, h: 0, dpr: 1, stars: [], t0: 0, last: 0, raf: 0,
+              calm: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) };
+  (function () {
+    var a = 0xA71A;                                      // sabit tohum: yıldızlar hep aynı yerde
+    function rnd() { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+    for (var i = 0; i < 280; i++) SKY.stars.push({ x: rnd(), y: Math.pow(rnd(), 1.25), r: .55 + rnd() * rnd() * 1.4, ph: rnd() * 6.283, sp: .6 + rnd() * 1.4 });
+  })();
+  function skySize() {
+    var c = SKY.cv; if (!c) return;
+    SKY.dpr = Math.min(2, window.devicePixelRatio || 1);
+    SKY.w = window.innerWidth; SKY.h = window.innerHeight;
+    c.width = Math.round(SKY.w * SKY.dpr); c.height = Math.round(SKY.h * SKY.dpr);
+    skyDraw(performance.now());
+  }
+  function skySet(f) {
+    SKY.want = Math.max(0, Math.min(1, f));
+    if (SKY.calm) { SKY.shown = SKY.want; skyDraw(performance.now()); }
+    else skyWake();
+  }
+  function skyWake() { if (!SKY.raf && !SKY.calm && SKY.cv) SKY.raf = requestAnimationFrame(skyFrame); }
+  function skyFrame(t) {
+    SKY.raf = 0;
+    if (document.hidden) return;                         // görünmezken dur; visibilitychange uyandırır
+    if (!SKY.t0) SKY.t0 = t;
+    if (t - SKY.last >= 40) {                            // ~25 kare/sn yeter, TV yorulmasın
+      var d = SKY.want - SKY.shown, intro = t - SKY.t0 < 3200;
+      SKY.shown += Math.abs(d) < .0004 ? d : d * (intro ? .045 : .18);   // açılışta yavaşça bugüne doğar
+      SKY.last = t;
+      skyDraw(t);
+    }
+    SKY.raf = requestAnimationFrame(skyFrame);
+  }
+  function skyMoon(ctx, cx, cy, r, k, lit, dim, halo) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, r * 1.3, 0, 6.2832);             // ay halesi
+    ctx.lineWidth = Math.max(1, r * .05); ctx.strokeStyle = halo; ctx.stroke();
+    var g = ctx.createRadialGradient(cx, cy, r * .9, cx, cy, r * 1.7);
+    g.addColorStop(0, halo); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = .55 * k; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r * 1.7, 0, 6.2832); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.2832); ctx.fillStyle = dim; ctx.fill();
+    if (k > .005) {                                                     // büyüyen ay: sağdan dolar
+      var rx = r * Math.abs(1 - 2 * k);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, false);
+      if (k < .5) ctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, -Math.PI / 2, true);
+      else ctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, Math.PI * 1.5, false);
+      ctx.fillStyle = lit; ctx.fill();
+    }
+    ctx.restore();
+  }
+  function skyDraw(t) {
+    var c = SKY.cv; if (!c || !SKY.w) return;
+    var ctx = c.getContext('2d'), w = SKY.w, h = SKY.h, light = document.documentElement.getAttribute('data-theme') === 'light';
+    ctx.setTransform(SKY.dpr, 0, 0, SKY.dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    var k = SKY.shown, n = k * 280, unit = Math.max(.75, Math.min(w, h) / 1080 * (isMobile ? 1.6 : 1.5));
+    var star = light ? '98,57,189' : '255,246,250', ts = (t || 0) / 1000;
+    var boxes = [], bl = document.querySelectorAll(isMobile ? '.card,.hb,.who' : '.page.on .card,.hb,.who');
+    for (var b = 0; b < bl.length; b++) { var br = bl[b].getBoundingClientRect(); if (br.width) boxes.push(br); }
+    function inBox(x, y) { for (var q = 0; q < boxes.length; q++) { var o = boxes[q]; if (x > o.left && x < o.right && y > o.top && y < o.bottom) return true; } return false; }
+    for (var i = 0; i < 280; i++) {
+      var s = SKY.stars[i], on = Math.max(0, Math.min(1, n - i)), x = s.x * w, y = s.y * h;
+      var tw = SKY.calm ? 1 : .72 + .28 * Math.sin(ts * s.sp + s.ph);
+      var al = (light ? .07 + on * .3 * tw : .08 + on * .5 * tw) * (inBox(x, y) ? .22 : 1);   // kartların içinde yazıyı kirletmesin
+      ctx.fillStyle = 'rgba(' + star + ',' + al.toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(x, y, s.r * unit * (1 + on * .35), 0, 6.2832); ctx.fill();
+    }
+    var today = Math.ceil(n) - 1;                                         // bugünün yıldızı: pembe hale, nabız gibi
+    while (today >= 0 && inBox(SKY.stars[today].x * w, SKY.stars[today].y * h)) today--;   // kart altındaysa açıkta kalan en yenisi
+    if (today >= 0 && today < 280 && k < 1) {
+      var st = SKY.stars[today], px = st.x * w, py = st.y * h, pr = unit * 9 * (SKY.calm ? 1 : 1 + .18 * Math.sin(ts * 2.2));
+      var hg = ctx.createRadialGradient(px, py, 0, px, py, pr);
+      hg.addColorStop(0, light ? 'rgba(184,44,107,.45)' : 'rgba(247,168,196,.55)'); hg.addColorStop(1, 'rgba(247,168,196,0)');
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(px, py, pr, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = light ? 'rgba(184,44,107,.9)' : 'rgba(255,240,246,.95)';
+      ctx.beginPath(); ctx.arc(px, py, unit * 1.9, 0, 6.2832); ctx.fill();
+    }
+    var cl = document.querySelector('.clock'), cr = cl && cl.getBoundingClientRect(), mx, my, mr;
+    if (!cr || !cr.width) return;
+    if (isMobile) { mr = 15; mx = w - 22 - mr; my = cr.top + cr.height * .5; }        // saat satırının boş sağ ucunda, içerikle kayar
+    else { mr = cr.height * .62; mx = cr.left + cr.width * .5; my = cr.top + cr.height * .5; }   // TV: saatin arkasında
+    if (my < -mr * 2 || my > h + mr * 2) return;
+    if (light) skyMoon(ctx, mx, my, mr, k, 'rgba(255,255,255,.95)', 'rgba(98,57,189,.07)', 'rgba(98,57,189,.12)');
+    else skyMoon(ctx, mx, my, mr, k, isMobile ? 'rgba(255,236,222,.85)' : 'rgba(255,236,222,.24)', 'rgba(255,255,255,.025)', 'rgba(255,214,190,.12)');
+  }
+  if (!SKY.calm) window.addEventListener('scroll', function () { if (isMobile) skyWake(); }, { passive: true });
+  else window.addEventListener('scroll', function () { if (isMobile) skyDraw(0); }, { passive: true });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) skyWake(); });
+
   /* ---------- Hesaplar ---------- */
   var lmp = parse(CONFIG.lmp), adj = CONFIG.cycle - 28;
   var start = addDays(lmp, adj);              // döngüye göre düzeltilmiş "0. gün"
@@ -1409,6 +1513,7 @@
     $('arc').setAttribute('stroke-dashoffset', (1118.4 * (1 - pct / 100)).toFixed(2));
     $('fill').style.width = pct + '%';
     $('now').style.left = pct + '%';
+    skySet(pct / 100);
     if (isBorn()) return;
     var gNow = gAt(ms / DAY);
     var d0 = (midnight(now) - start) / DAY;                  // bugün 00:00
@@ -3098,6 +3203,8 @@
   tlLayout();
   fit();
   window.addEventListener('resize', fit);
+  skySize();
+  window.addEventListener('resize', skySize);   // fit'ten sonra: isMobile güncel
   started = true;
   render();
   if (qp('page')) show((parseInt(qp('page'), 10) || 1) - 1);
