@@ -348,6 +348,15 @@
     -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
   .ov[hidden]{display:none}
   .ov{color-scheme:dark}
+  /* Açılış: perde kararır, kart yerine oturur; kapanış daha kısa */
+  .ov{animation:ovin .3s ease-out both}
+  .ovc{animation:ovcin .46s cubic-bezier(.16,1,.3,1) both}
+  .ov.out{animation:ovout .18s ease-in both;pointer-events:none}
+  .ov.out .ovc{animation:ovcout .18s ease-in both}
+  @keyframes ovin{from{opacity:0}}
+  @keyframes ovout{to{opacity:0}}
+  @keyframes ovcin{from{opacity:0;transform:translateY(28px)}}
+  @keyframes ovcout{to{opacity:0;transform:translateY(10px)}}
   .ovc{width:94vw;max-width:1180px;background:linear-gradient(160deg,#25163a,#1a1029);border:1px solid var(--line);border-radius:34px;
     padding:34px 44px 28px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
   .ovh{display:flex;justify-content:space-between;align-items:flex-start}
@@ -363,6 +372,7 @@
   .ovside{margin-left:auto;text-align:right;font-size:19px;color:var(--muted);font-weight:700;line-height:1.5}
   .ovside b{font-family:Nunito,Arial,sans-serif;font-size:26px;color:var(--ink);line-height:1.3}
   .ovside span,.ovside b{display:block}
+  .ovside .sep{display:none}
   #ecg{display:block;width:100%;height:330px;border-radius:20px;background:#120a1f;border:1px solid var(--line)}
   .ovf{margin-top:14px;font-size:18px;color:var(--dim);font-weight:600;line-height:1.4}
   @media (max-height:760px){ #ecg{height:240px} .ovbpm b{font-size:92px} .ovbpm .emoji{font-size:64px} }
@@ -373,7 +383,7 @@
     .ovbpm b{font-size:68px} .ovbpm small{font-size:15px;margin-left:8px}
     .ovbpm{flex-wrap:wrap}
     .ovside{flex:1 1 100%;text-align:left;margin:8px 0 0;font-size:13px}
-    .ovside span,.ovside b{display:inline} .ovside b{font-size:13px}
+    .ovside span,.ovside b{display:inline} .ovside .sep{display:inline} .ovside b{font-size:13px}
     #ecg{height:200px;border-radius:14px} .ovf{font-size:13px}
   }
   html.m .clock{order:2;flex:1 1 100%}
@@ -616,6 +626,7 @@
     .hb .emoji,.hb.us .emoji,.cele,.cele.out{animation:none}
     .fly{animation-duration:.01s}
     #arc{transition:none !important}
+    .ovc{animation-name:ovin} .ov.out .ovc{animation:none}
     .hb,.ovx,.fw .emoji,.fact,.nmk,.nmt,.nmr,.nmrows,.nmcap,.nmh .moon,.nmh .ring,.nmh .glow{transition:none}
     .hb:active,.ovx:active{transform:none}
   }
@@ -978,7 +989,7 @@
     box.addEventListener('pointerdown', function (e) {
       if (!box._geo || ids().length >= 2) return;
       P[e.pointerId] = px(e);
-      try { box.setPointerCapture(e.pointerId); } catch (er) {}
+      try { box.setPointerCapture(e.pointerId); } catch (e) { /* yoksay */ }
       begin();
       if (!G.pinch) inspectAt(box, P[e.pointerId]);
       restartRotation();
@@ -1162,7 +1173,11 @@
     el('circle', { cx: nx, cy: ny, r: 7, fill: V('--ink'), stroke: V('--bg1'), 'stroke-width': 2 }, svg);
     var todayAnchor = nx > L + pw * .9 ? 'end' : (nx < L + pw * .12 ? 'start' : 'middle');
     var todayLabel = el('text', { x: nx, y: ny - (isMobile ? 46 : 58), 'text-anchor': todayAnchor, 'class': 'dlabel' }, svg, 'Bugün · ' + grams(gAt(gaF)));
-    if (!isMobile) el('text', { x: nx, y: ny - 34, 'text-anchor': todayAnchor, 'class': 'dsub' }, svg, (Math.floor(ga / 7)) + ' hafta ' + (ga % 7) + ' gün');
+    var todaySub = isMobile ? null : el('text', { x: nx, y: ny - 34, 'text-anchor': todayAnchor, 'class': 'dsub' }, svg, (Math.floor(ga / 7)) + ' hafta ' + (ga % 7) + ' gün');
+    var tq = todayLabel.getBBox(), tl = tq.x, tr = tq.x + tq.width;                 // eksen yazılarına binmesin: iki satırı birlikte ölç
+    if (todaySub) { var tz = todaySub.getBBox(); tl = Math.min(tl, tz.x); tr = Math.max(tr, tz.x + tz.width); }
+    var tsh = nx < L || nx > L + pw ? 0 : Math.max(0, L + 8 - tl) - Math.max(0, tr - (L + pw));   // nokta görünmüyorsa etiketi içeri çekme
+    if (tsh) { todayLabel.setAttribute('x', nx + tsh); if (todaySub) todaySub.setAttribute('x', nx + tsh); }
 
     // uç etiket
     var ex = X(40), ey = Y(gAt(280));
@@ -1288,7 +1303,7 @@
       if (k().length >= 2 || (e.pointerType === 'mouse' && e.button !== 0)) return;
       cancelAnimationFrame(fling);
       P[e.pointerId] = { x: rx(e) };
-      try { el.setPointerCapture(e.pointerId); } catch (er) {}
+      try { el.setPointerCapture(e.pointerId); } catch (e) { /* yoksay */ }
       begin();
       restartRotation();
     });
@@ -1349,13 +1364,12 @@
     tlLayout();
   }
   function tlLayout() {
-    var a = TLV.a, b = TLV.b, span = b - a, vw = $('tlv'), W = $('tlin').clientWidth || 1;
+    var a = TLV.a, b = TLV.b, span = b - a, vw = $('tlv');
     $('tlin').style.width = (40 / span * 100) + '%';
     $('tlin').style.marginLeft = (-a / span * 100) + '%';
     vw.classList.toggle('zl', a > 0.01); vw.classList.toggle('zr', b < 39.99);
     var full = $('tlv').clientWidth - 2 * tlPad(), pxw = full / span;   // bir haftanın piksel genişliği
     var step = [1, 2, 4, 8].filter(function (q) { return q * pxw >= (isMobile ? 62 : 120); })[0] || 8;
-    var shown = [];
     Array.prototype.forEach.call($('ticks').children, function (t) {
       var w = +t.getAttribute('data-w'), f = (w - a) / span, minor = t.classList.contains('wk');
       if (minor) {
@@ -1460,7 +1474,7 @@
   $('ringbox').addEventListener('pointerdown', function (e) {
     if (isBorn() || (e.pointerType === 'mouse' && e.button !== 0)) return;
     clearTimeout(RG.back);
-    try { $('ringbox').setPointerCapture(e.pointerId); } catch (er) {}
+    try { $('ringbox').setPointerCapture(e.pointerId); } catch (e) { /* yoksay */ }
     if (!RG.on) { RG.f = Math.max(0, Math.min(1, (Date.now() - start) / TOTAL)); RG.tl = [TLV.a, TLV.b - TLV.a]; }
     RG.on = true; RG.id = e.pointerId;
     $('ringbox').classList.add('drag');
@@ -1949,7 +1963,7 @@
   }
   function marksSave(m) {
     marksMem = m;
-    try { localStorage.setItem(markKey, JSON.stringify(m)); } catch (e) {}
+    try { localStorage.setItem(markKey, JSON.stringify(m)); } catch (e) { /* yoksay */ }
   }
   function checkMarks(now) {
     if (isBorn() || isNight(now) || H.open || U.open || I.open) return;   // gece beklesin, sabah kutlansın
@@ -1991,7 +2005,7 @@
   }
   function seenSave(t) {
     seenMem = t;
-    try { localStorage.setItem(seenKey, String(t)); } catch (e) {}
+    try { localStorage.setItem(seenKey, String(t)); } catch (e) { /* yoksay */ }
   }
   function amount(n, unit) { return (n < 1 ? dec(n, 2) : n < 10 ? dec(n, 1) : Math.round(n)) + ' ' + unit; }
   function visitText(from, t) {
@@ -2093,7 +2107,7 @@
     return FACTS.filter(function (f) { return (!isBorn() || f.after) && f.t() !== null; });
   }
   function factPick() {
-    try { factSeen = JSON.parse(localStorage.getItem(factKey)) || factSeen; } catch (e) {}
+    try { factSeen = JSON.parse(localStorage.getItem(factKey)) || factSeen; } catch (e) { /* yoksay */ }
     var all = factsNow();
     var left = all.filter(function (f) { return factSeen.indexOf(f.id) < 0 && (!cur || f.id !== cur.id); });
     if (!left.length) {
@@ -2103,7 +2117,7 @@
     }
     // İsim hikâyesi ilk gelen not olsun
     var f = factSeen.length === 0 && !cur && left.filter(function (x) { return x.id === 'name'; })[0] || left[Math.floor(Math.random() * left.length)];
-    if (f) { factSeen.push(f.id); try { localStorage.setItem(factKey, JSON.stringify(factSeen)); } catch (e) {} }
+    if (f) { factSeen.push(f.id); try { localStorage.setItem(factKey, JSON.stringify(factSeen)); } catch (e) { /* yoksay */ } }
     return f || null;
   }
   function factPaint(f) {
@@ -2136,7 +2150,7 @@
     b.out.gain.cancelScheduledValues(t);
     b.out.gain.setValueAtTime(b.out.gain.value, t);
     b.out.gain.linearRampToValueAtTime(0, t + 0.25);
-    setTimeout(function () { try { b.out.disconnect(); } catch (e) {} }, 400);
+    setTimeout(function () { try { b.out.disconnect(); } catch (e) { /* yoksay */ } }, 400);
     NS = null;
   }
   function nsStart() {
@@ -2217,7 +2231,7 @@
     var nm = $('nm');
     function end() { nm.className = 'nm lit cut done'; $('nmCap').className = 'inp nmcap on'; }
     var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (I.open && !$('inOv').hidden) nameSound(calm);
+    if (I.open && !$('inOv').hidden && !$('inOv').classList.contains('out')) nameSound(calm);
     if (calm) { end(); return; }
     inAfter(700, function () { nm.className = 'nm lit'; });
     inAfter(1900, function () { nm.className = 'nm lit cut'; });
@@ -2255,7 +2269,7 @@
   /* ---------- Hazırlık araçları: bu telefonda saklanır ---------- */
   var CONTR_KEY = 'ayla.contr', NOTE_KEY = 'ayla.notes';
   function stGet(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
-  function stSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function stSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* yoksay */ } }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function hm(t) { var d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()); }
@@ -2546,9 +2560,9 @@
     else if (kind === 'notes') panelNotes();
     else panelWeather();
     $('inOv').setAttribute('data-kind', kind);
-    $('inOv').hidden = false;
+    ovShow($('inOv'));
     $('stage').inert = true;
-    try { $('inx').focus(); } catch (e) {}
+    try { $('inx').focus(); } catch (e) { /* yoksay */ }
     if (kind === 'name') { inClearTimers(); nameRun(); }       // ölçümler için panel görünür olmalı
   }
   function inClose() {
@@ -2557,14 +2571,14 @@
     inClearTimers();
     nsStop();
     if (H.ctx && H.ctx.suspend) setTimeout(function () { if (!H.open && !U.open && !I.open) H.ctx.suspend(); }, 500);
-    $('inOv').hidden = true;
+    ovHide($('inOv'));
     var box = $('inBody');
     if (document.activeElement && box.contains(document.activeElement)) document.activeElement.blur();   // notun son hali kaydedilsin
     box.onchange = box.onclick = box.onsubmit = null;
-    box.innerHTML = '';
+    setTimeout(function () { if (!I.open) box.innerHTML = ''; }, 200);   // kapanırken içerik solarak gitsin
     toolsStatus();
     $('stage').inert = false;
-    try { if (I.from) I.from.focus(); } catch (e) {}
+    try { if (I.from) I.from.focus(); } catch (e) { /* yoksay */ }
   }
   $('inx').addEventListener('click', inClose);
   $('inOv').addEventListener('click', function (e) { if (e.target === $('inOv')) inClose(); });
@@ -2583,6 +2597,21 @@
     if (key !== lastDay) { lastDay = key; daily(now); }
     precise(now);
     if (!isBorn()) { live(); updateHeartBadge(); if (VT === null) { checkMarks(now); checkVisit(now); } }
+  }
+
+  /* Katmanlar: açılınca canlanır, kapanırken kısa bir solmadan sonra gizlenir */
+  var ovClosedAt = 0;
+  function ovDone(el) { clearTimeout(el._t); el.hidden = true; el.classList.remove('out'); el.removeAttribute('aria-hidden'); }
+  function ovShow(el) {
+    var fading = document.querySelectorAll('.ov.out');           // kapanmakta olan başka katman üst üste binmesin
+    for (var i = 0; i < fading.length; i++) if (fading[i] !== el) ovDone(fading[i]);
+    clearTimeout(el._t); el.classList.remove('out'); el.removeAttribute('aria-hidden'); el.hidden = false;
+  }
+  function ovHide(el) {
+    if (el.hidden || el.classList.contains('out')) return;
+    ovClosedAt = Date.now();
+    el.classList.add('out'); el.setAttribute('aria-hidden', 'true');
+    el._t = setTimeout(function () { ovDone(el); }, 180);
   }
 
   /* ---------- Sayfa geçişi ---------- */
@@ -2652,7 +2681,7 @@
      iOS Safari vibrate'i desteklemiyor; tek yol "switch" kutusunun açılıp kapanırken verdiği tık.
      Kodla tetiklemek iOS 26.4'e kadar çalışıyor; sonrasında yalnız kutuya gerçekten dokununca. */
   var canVib = typeof navigator.vibrate === 'function' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);   // masaüstü Chrome'da da var ama titremez
-  function buzz(p) { if (canVib) try { navigator.vibrate(p); } catch (e) {} }
+  function buzz(p) { if (canVib) try { navigator.vibrate(p); } catch (e) { /* yoksay */ } }
   var tickLbl = null;
   function tick() {                             // dokunuşa tek tık; dokunma olayının içinden çağır
     if (canVib) { buzz(10); return; }
@@ -2664,7 +2693,7 @@
       sw.style.cssText = tickLbl.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
       document.body.appendChild(sw); document.body.appendChild(tickLbl);
     }
-    try { tickLbl.click(); } catch (e) {}
+    try { tickLbl.click(); } catch (e) { /* yoksay */ }
   }
 
   var H = { open: false, ctx: null, noise: null, master: null, bg: null, timer: null, raf: 0,
@@ -2819,32 +2848,31 @@
   }
   function stopBeats() {
     clearInterval(H.timer); H.timer = null;
-    if (H.bg) { try { H.bg.stop(); } catch (e) {} H.bg = null; }
+    if (H.bg) { try { H.bg.stop(); } catch (e) { /* yoksay */ } H.bg = null; }
     if (H.ctx && H.ctx.suspend) setTimeout(function () { if (!H.open && !U.open && !I.open) H.ctx.suspend(); }, 400);
   }
   function openHeart() {
     if (H.open || U.open || isBorn()) return;
     H.open = true;
-    $('ov').hidden = false;
+    ovShow($('ov'));
     $('stage').inert = true;
-    var gaF = (new Date() - start) / DAY, wk = Math.floor(gaF / 7);
     $('ovTitle').textContent = CONFIG.name.replace(/’?mız$|'?mız$/, '') + '’nın kalbi';
-    $('ovSide').innerHTML = '<span>Bu haftanın ortalaması </span><b>' + Math.round(baseBpm()) + ' atım/dk</b><span> · normal aralık <em style="font-style:normal;white-space:nowrap">110–160</em></span>';
+    $('ovSide').innerHTML = '<span>Bu haftanın ortalaması </span><b>' + Math.round(baseBpm()) + ' atım/dk</b><span><span class="sep"> · </span>normal aralık <em style="font-style:normal;white-space:nowrap">110–160</em></span>';
     startBeats(0.9);
     H.vals = null; H.lastX = -1; H.lastPulse = -1; H.lastTxt = 0;
     $('ovBpm').textContent = Math.round(H.bpm);
     H.raf = requestAnimationFrame(frame);
-    try { $('ovx').focus(); } catch (e) {}
+    try { $('ovx').focus(); } catch (e) { /* yoksay */ }
   }
 
   function closeHeart() {
     if (!H.open) return;
     H.open = false;
-    $('ov').hidden = true;
+    ovHide($('ov'));
     $('stage').inert = false;
     cancelAnimationFrame(H.raf);
     stopBeats();
-    try { $('heartBtn').focus(); } catch (e) {}
+    try { $('heartBtn').focus(); } catch (e) { /* yoksay */ }
   }
   $('heartBtn').addEventListener('click', openHeart);
   $('ovx').addEventListener('click', closeHeart);
@@ -3394,7 +3422,7 @@
   function usOpen() {
     if (U.open || H.open || isBorn()) return;
     U.open = true;
-    $('usOv').hidden = false;
+    ovShow($('usOv'));
     $('stage').inert = true;
     var gaF = (new Date() - start) / DAY, wk = Math.floor(gaF / 7), dy = Math.floor(gaF - wk * 7), gr = growth(Math.max(0, gaF));
     var nm = CONFIG.name.replace(/’?mız$|'?mız$/, '');
@@ -3409,7 +3437,7 @@
     startBeats(U.muted ? 0 : US_VOL);
     U.raf = requestAnimationFrame(usFrame);
     tiltOpen();
-    try { $('usCv').focus(); } catch (e) {}
+    try { $('usCv').focus(); } catch (e) { /* yoksay */ }
   }
   function usSay(txt, dur) {                    // başlıkta kısa bir mesaj, sonra görev geri gelir
     var el = $('usTitle');
@@ -3426,7 +3454,7 @@
   function tiltSaved() { try { return localStorage.getItem(tiltKey); } catch (e) { return null; } }
   function tiltSet(on, say) {
     TL.on = on; TL.x0 = null; TL.lx = TL.ly = 0;
-    try { localStorage.setItem(tiltKey, on ? '1' : '0'); } catch (e) {}
+    try { localStorage.setItem(tiltKey, on ? '1' : '0'); } catch (e) { /* yoksay */ }
     $('usTilt').setAttribute('aria-pressed', on ? 'true' : 'false');
     if (!on) { U.tx = U.homeX; U.ty = U.homeY; }
     if (say) usSay(on ? 'Telefonu eğ, bebek sıvıda kaysın 📱' : 'Eğme kapandı', 2.2);
@@ -3438,7 +3466,7 @@
         if (s === 'granted') tiltSet(true, say);
         else { tiltSet(false); if (say) usSay('Hareket izni verilmedi', 2.2); }
       }, function () { TL.on = false; $('usTilt').setAttribute('aria-pressed', 'false'); });
-    } catch (e) {}
+    } catch (e) { /* yoksay */ }
   }
   function tiltOpen() {
     if (!hasTilt) return;
@@ -3496,11 +3524,11 @@
         micUi(true);
         usSay('Konuş ya da şarkı söyle, seni duysun 🎤', 2.6);
       }, function () { micUi(false); usSay('Mikrofona izin verilmedi', 2.2); });
-    } catch (e) {}
+    } catch (e) { /* yoksay */ }
   }
   function micStop() {
     if (MIC.stream) MIC.stream.getTracks().forEach(function (k) { k.stop(); });
-    if (MIC.src) try { MIC.src.disconnect(); } catch (e) {}
+    if (MIC.src) try { MIC.src.disconnect(); } catch (e) { /* yoksay */ }
     MIC.on = false; MIC.stream = MIC.src = MIC.an = null;
     micUi(false);
   }
@@ -3530,11 +3558,11 @@
     if (!U.open) return;
     U.open = false;
     micStop();
-    $('usOv').hidden = true;
+    ovHide($('usOv'));
     $('stage').inert = false;
     cancelAnimationFrame(U.raf);
     stopBeats();
-    try { $('usBtn').focus(); } catch (e) {}
+    try { $('usBtn').focus(); } catch (e) { /* yoksay */ }
   }
   $('usBtn').addEventListener('click', usOpen);
   $('usx').addEventListener('click', usClose);
@@ -3582,6 +3610,7 @@
     if (!H.open && k === 37) { show(page - 1); restartRotation(); e.preventDefault(); return; }       // sol
     if (!H.open && k === 39) { show(page + 1); restartRotation(); e.preventDefault(); return; }       // sağ
     var back = (k === 8 || k === 27 || k === 461 || k === 10009 || k === 10182);
+    if (back && Date.now() - ovClosedAt < 700) { e.preventDefault(); return; }   // kumanda tuşu tekrarlarsa katmanı kapatan basış uygulamadan çıkarmasın
     if (H.open) {                                                                             // dinleme ekranı açıkken
       if (back || k === 13) { closeHeart(); e.preventDefault(); }
       return;
@@ -3598,7 +3627,7 @@
     if (k === 40 && !isMobile) { usOpen(); e.preventDefault(); return; }                      // aşağı: ultrason
     if (back) {
       e.preventDefault();
-      try { window.close(); } catch (x) {}
+      try { window.close(); } catch (e) { /* yoksay */ }
       if (history.length > 1) history.back();
     }
   });
@@ -3614,6 +3643,7 @@
   render();
   if (qp('page')) show((parseInt(qp('page'), 10) || 1) - 1);
   setInterval(render, 5000);   // saat, tema, halka ve çubuk
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { lastDay = ''; render(); });   // etiketler gerçek yazı tipiyle yeniden ölçülsün
   setTimeout(function () { visitReady = true; render(); }, 1200);   // önce sayfa görünsün
   factNext();
   setInterval(function () { if (!document.hidden && !I.open && !H.open && !U.open) factNext(); }, 45000);

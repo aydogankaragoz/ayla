@@ -21,7 +21,7 @@ const out = await minify(src, {
   useShortDoctype: true,
   minifyCSS: { level: 1 },
   minifyJS: {
-    ecma: 2015,
+    ecma: 5,   // old TV browsers parse only ES5: no shorthand properties or arrows in the output
     compress: { passes: 2, drop_debugger: true },
     mangle: { toplevel: true },
     format: { comments: false }
