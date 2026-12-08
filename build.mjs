@@ -3,6 +3,12 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { minify } from 'html-minifier-terser';
+import { pageChars } from './fonts.mjs';
+
+// The fonts in fonts/ hold only the characters the page used when they were made.
+const have = new Set(await readFile(new URL('./fonts/chars.txt', import.meta.url), 'utf8'));
+const missing = [...await pageChars()].filter(c => !have.has(c));
+if (missing.length) console.warn(`New characters not in the fonts: ${missing.join(' ')}\nRun \`npm run fonts\` to refresh them.`);
 
 const src = await readFile(new URL('./src/index.html', import.meta.url), 'utf8');
 const out = await minify(src, {

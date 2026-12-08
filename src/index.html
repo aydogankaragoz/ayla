@@ -22,10 +22,14 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Ayla’mız geliyor · Şubat 2027">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,500..700,0..100&family=Nunito:wght@500;600;700;800&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
+<!-- Renkli emoji yalnızca kendi emoji fontu olmayan cihazlar (eski TV) için; sayfayı bekletmez -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
+  /* Sayfada geçen harflerle sınırlı alt kümeler: `npm run fonts` yeniden üretir */
+  @font-face{font-family:Fraunces;src:url(fonts/fraunces.woff2) format('woff2');font-weight:700;font-style:normal;font-display:swap}
+  @font-face{font-family:Nunito;src:url(fonts/nunito.woff2) format('woff2');font-weight:500 800;font-style:normal;font-display:swap}
   :root{
     --bg1:#160e29; --bg2:#2a1740;
     --ink:#fbf3f7; --muted:#cfbfdd; --dim:#ab9abf;
@@ -538,7 +542,6 @@
   .tbtn .emoji{font-size:24px;margin-right:10px;flex:none}
   .tbtn small{display:block;font-size:12px;line-height:1.3;color:var(--muted);font-weight:700;margin-top:1px}
   .tbtn.nudge::after{content:'';position:absolute;top:9px;right:9px;width:9px;height:9px;border-radius:50%;background:var(--pink)}
-  .tbtn.wide{grid-column:1/-1}
   .tbtn:focus{outline:3px solid var(--ink);outline-offset:3px}
   .tbtn:focus:not(:focus-visible){outline:none}
   .kbig{display:block;margin:18px auto 8px;width:184px;height:184px;border-radius:50%;border:0;color:#2a1238;font:inherit;cursor:pointer;
@@ -547,6 +550,7 @@
   .kbig.run{background:radial-gradient(circle at 35% 30%,#d4fff2,#97e2cf 55%,#5fbfa7);box-shadow:0 14px 44px rgba(151,226,207,.35)}
   .kbig b{display:block;font-family:Fraunces,Georgia,serif;font-size:64px;line-height:1.05;font-variant-numeric:tabular-nums}
   .kbig span{display:block;font-size:13px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-top:4px}
+  .kbig.idle b{font-size:36px}
   .kbig.pop{transform:scale(.93)}
   .kbig:focus{outline:4px solid var(--ink);outline-offset:5px}
   .kbig:focus:not(:focus-visible){outline:none}
@@ -725,9 +729,7 @@
             <button class="tbtn" id="tKicks" type="button"><span class="emoji" aria-hidden="true">🦶</span><span>Tekmeler<small id="sKicks"></small></span></button>
             <button class="tbtn" id="tContr" type="button"><span class="emoji" aria-hidden="true">⏱️</span><span>Kasılmalar<small id="sContr"></small></span></button>
             <button class="tbtn" id="tBag" type="button"><span class="emoji" aria-hidden="true">🧳</span><span>Hastane çantası<small id="sBag"></small></span></button>
-            <button class="tbtn" id="tNotes" type="button"><span class="emoji" aria-hidden="true">📝</span><span>Notlar<small id="sNotes"></small></span></button>
-            <button class="tbtn wide" id="tShare" type="button"><span class="emoji" aria-hidden="true">💌</span><span>Paylaş<small>Geri sayımı aileye gönderin</small></span></button>
-          </div>
+            <button class="tbtn" id="tNotes" type="button"><span class="emoji" aria-hidden="true">📝</span><span>Notlar<small id="sNotes"></small></span></button>          </div>
         </section>
       </div>
     </div>
@@ -1543,6 +1545,17 @@
     }
     ctx.restore();
   }
+  /* Dört köşeli ışıltı (✦): kenarlar merkeze doğru kıvrılır, uçlar ince kalır */
+  function skySpark(ctx, x, y, R, pinch) {
+    var c = R * pinch;
+    ctx.beginPath();
+    ctx.moveTo(x, y - R);
+    ctx.quadraticCurveTo(x + c, y - c, x + R, y);
+    ctx.quadraticCurveTo(x + c, y + c, x, y + R);
+    ctx.quadraticCurveTo(x - c, y + c, x - R, y);
+    ctx.quadraticCurveTo(x - c, y - c, x, y - R);
+    ctx.fill();
+  }
   function skyDraw(t) {
     var c = SKY.cv; if (!c || !SKY.w) return;
     var ctx = c.getContext('2d'), w = SKY.w, h = SKY.h, light = document.documentElement.getAttribute('data-theme') === 'light';
@@ -1567,7 +1580,10 @@
         ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y, sr * 5, 0, 6.2832); ctx.fill();
       }
       ctx.fillStyle = 'rgba(' + star + ',' + al.toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(x, y, sr, 0, 6.2832); ctx.fill();
+      if (s.r > 1.12 || fl > .25) {                                                   // iri ve parlayan yıldızlar ışıltı biçiminde
+        skySpark(ctx, x, y, sr * (2.5 + fl * 2.2), .16);
+        ctx.beginPath(); ctx.arc(x, y, sr * .7, 0, 6.2832); ctx.fill();                 // ortası biraz dolgun
+      } else { ctx.beginPath(); ctx.arc(x, y, sr, 0, 6.2832); ctx.fill(); }
     }
     var today = Math.ceil(n) - 1;                                         // bugünün yıldızı: pembe hale, nabız gibi
     while (today >= 0 && inBox(SKY.stars[today].x * w, SKY.stars[today].y * h)) today--;   // kart altındaysa açıkta kalan en yenisi
@@ -1577,7 +1593,8 @@
       hg.addColorStop(0, light ? 'rgba(184,44,107,.45)' : 'rgba(247,168,196,.55)'); hg.addColorStop(1, 'rgba(247,168,196,0)');
       ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(px, py, pr, 0, 6.2832); ctx.fill();
       ctx.fillStyle = light ? 'rgba(184,44,107,.9)' : 'rgba(255,240,246,.95)';
-      ctx.beginPath(); ctx.arc(px, py, unit * 1.9, 0, 6.2832); ctx.fill();
+      skySpark(ctx, px, py, unit * 6 * (SKY.calm ? 1 : 1 + .12 * Math.sin(ts * 2.2)), .14);
+      ctx.beginPath(); ctx.arc(px, py, unit * 1.3, 0, 6.2832); ctx.fill();
     }
     var cl = document.querySelector('.clock'), cr = cl && cl.getBoundingClientRect(), mx, my, mr;
     if (!cr || !cr.width) return;
@@ -2326,11 +2343,12 @@
     var s = cState();
     function draw() {
       var now = Date.now(), last = s.list[0], b = $('cTap');
-      b.className = 'kbig' + (s.run ? ' run' : '');
-      $('cT').textContent = s.run ? mmss(now - s.run) : last ? mmss(now - last.s) : '0:00';
+      b.className = 'kbig' + (s.run ? ' run' : ' idle');           // beklerken sayaç dönmesin: yeni kasılma başlamış gibi görünmesin
+      $('cT').textContent = s.run ? mmss(now - s.run) : 'Başladı';
       $('cLbl').textContent = s.run ? 'bitince dokun' : 'başlayınca dokun';
       b.setAttribute('aria-label', s.run ? 'Kasılma bitti' : 'Kasılma başladı');
-      $('cMeta').textContent = s.run ? 'Kasılma sürüyor' : last ? 'Son kasılmanın başlangıcından beri' : '';
+      $('cMeta').innerHTML = s.run ? 'Kasılma sürüyor'
+        : last ? 'Son kasılma <b>' + mmss(last.e - last.s) + '</b> sürdü · ' + mins(now - last.s) + ' önce başladı' : '';
       $('cUndo').disabled = !s.list.length && !s.run; $('cClr').disabled = !s.list.length && !s.run;
       var sm = cSummary(s.list, now), box = $('cSum');
       if (!sm) { box.hidden = true; } else {
@@ -2498,19 +2516,10 @@
     $('tBag').classList.toggle('nudge', ga >= 252 && b.d < b.n);
   }
 
-  function shareLink() {
-    var url = location.origin + location.pathname, left = diffDays(due, midnight(new Date()));
-    var text = left > 0 ? CONFIG.name + ' geliyor: ' + left + ' gün kaldı 💗' : CONFIG.name + ' her an gelebilir 💗';
-    if (navigator.share) { navigator.share({ title: document.title, text: text, url: url }).catch(function () {}); return; }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text + ' ' + url).then(function () { celebrate('🔗', 'Bağlantı kopyalandı', 'istediğiniz yere yapıştırın', false); }, function () {});
-    }
-  }
   $('tKicks').addEventListener('click', function () { inOpen('kicks'); });
   $('tContr').addEventListener('click', function () { inOpen('contr'); });
   $('tBag').addEventListener('click', function () { inOpen('bag'); });
   $('tNotes').addEventListener('click', function () { inOpen('notes'); });
-  $('tShare').addEventListener('click', shareLink);
 
   function inOpen(kind) {
     if (I.open || H.open || U.open) return;
