@@ -568,9 +568,14 @@
   .bprog i{display:block;height:100%;background:var(--mint);transition:width .3s}
   .bgrp h3{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--peach);margin:20px 0 4px;font-weight:800}
   .bitem{display:flex;align-items:center;min-height:46px;border-top:1px solid var(--line);font-size:15px;font-weight:700}
-  .bitem input{width:22px;height:22px;accent-color:#97e2cf;flex:none;margin-right:12px}
-  .bitem label{flex:1;padding:12px 0;cursor:pointer}
-  .bitem input:checked+label{color:var(--dim);text-decoration:line-through}
+  .bitem>input[type=checkbox]{width:22px;height:22px;accent-color:#97e2cf;flex:none;margin-right:12px}
+  .tbtn.wide{grid-column:1/-1}
+  .bmain{flex:1;min-width:0}
+  .bitem label{display:block;padding:12px 0;cursor:pointer}
+  .bfrom{padding:6px 10px;margin:-4px 0 10px}
+  .bfrom[hidden]{display:none}
+  .bgrp h3.late{color:var(--pink)}
+  .bitem>input:checked+.bmain label{color:var(--dim);text-decoration:line-through}
   .bdel{background:none;border:0;color:var(--dim);font:inherit;font-size:14px;font-weight:800;min-width:44px;height:44px;cursor:pointer;touch-action:manipulation}
   .bdel.sure{color:var(--pink)}
   .badd{display:flex;align-items:center;margin-top:8px}
@@ -726,10 +731,11 @@
         <section class="card tools" id="tools" aria-labelledby="toolsLabel">
           <div class="label" id="toolsLabel">Hazırlık</div>
           <div class="tgrid">
-            <button class="tbtn" id="tKicks" type="button"><span class="emoji" aria-hidden="true">🦶</span><span>Tekmeler<small id="sKicks"></small></span></button>
-            <button class="tbtn" id="tContr" type="button"><span class="emoji" aria-hidden="true">⏱️</span><span>Kasılmalar<small id="sContr"></small></span></button>
+            <button class="tbtn" id="tTodo" type="button"><span class="emoji" aria-hidden="true">✅</span><span>Yapılacaklar<small id="sTodo"></small></span></button>
             <button class="tbtn" id="tBag" type="button"><span class="emoji" aria-hidden="true">🧳</span><span>Hastane çantası<small id="sBag"></small></span></button>
-            <button class="tbtn" id="tNotes" type="button"><span class="emoji" aria-hidden="true">📝</span><span>Notlar<small id="sNotes"></small></span></button>          </div>
+            <button class="tbtn" id="tHome" type="button"><span class="emoji" aria-hidden="true">🏠</span><span>Ev için<small id="sHome"></small></span></button>
+            <button class="tbtn" id="tContr" type="button"><span class="emoji" aria-hidden="true">⏱️</span><span>Kasılmalar<small id="sContr"></small></span></button>
+            <button class="tbtn wide" id="tNotes" type="button"><span class="emoji" aria-hidden="true">📝</span><span>Notlar<small id="sNotes"></small></span></button>          </div>
         </section>
       </div>
     </div>
@@ -2247,7 +2253,7 @@
       '<p class="ovf">12–26 Şubat, 2006–2026 yılları. Kaynak: Open-Meteo geçmiş hava arşivi, İzmir merkez.</p>';
   }
   /* ---------- Hazırlık araçları: bu telefonda saklanır ---------- */
-  var KICK_KEY = 'ayla.kicks', CONTR_KEY = 'ayla.contr', BAG_KEY = 'ayla.bag', NOTE_KEY = 'ayla.notes';
+  var CONTR_KEY = 'ayla.contr', NOTE_KEY = 'ayla.notes';
   function stGet(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function stSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -2269,57 +2275,6 @@
     var was = btn.textContent;
     btn.classList.add('sure'); btn.textContent = ask;
     setTimeout(function () { if (btn.isConnected) { btn.classList.remove('sure'); btn.textContent = was; } }, 3000);
-  }
-
-  /* Tekme sayacı: 10 harekete kadar say, ne kadar sürdüğünü tut */
-  var KICK_GOAL = 10;
-  function kState() {
-    var s = stGet(KICK_KEY, null) || { cur: null, hist: [] };
-    if (s.cur && Date.now() - s.cur.taps[s.cur.taps.length - 1] > 6 * 36e5) kClose(s);   // yarım kalmış eski sayım
-    return s;
-  }
-  function kClose(s) {
-    var c = s.cur; s.cur = null;
-    if (!c || !c.taps.length) return null;
-    var r = { s: c.taps[0], n: c.taps.length, d: c.taps[c.taps.length - 1] - c.taps[0] };
-    s.hist.unshift(r); s.hist = s.hist.slice(0, 14);
-    return r;
-  }
-  function panelKicks() {
-    $('inLabel').textContent = 'Tekme sayacı';
-    $('inTitle').textContent = 'Ayla’nın hareketleri';
-    $('inBody').innerHTML = '<p class="inp">Her hareketinde dokunun. ' + KICK_GOAL + ' harekette sayım kendiliğinden kapanır.</p>' +
-      '<button class="kbig" id="kTap" type="button"><b id="kN">0</b><span>hareket · dokun</span></button>' +
-      '<div class="kmeta" id="kMeta" aria-live="polite"></div>' +
-      '<div class="trow"><button class="inbtn" id="kUndo" type="button">Geri al</button><button class="inbtn" id="kNew" type="button">Sayımı bitir</button></div>' +
-      '<ul class="tlist" id="kHist"></ul>';
-    var s = kState(), done = null;
-    function draw() {
-      var n = s.cur ? s.cur.taps.length : 0, now = Date.now();
-      $('kN').textContent = n;
-      $('kUndo').disabled = !n; $('kNew').disabled = !n;
-      $('kMeta').innerHTML = n ? 'İlk hareketten beri <b>' + mmss(now - s.cur.taps[0]) + '</b>'
-        : done ? '<b>' + done.n + ' hareket · ' + mins(done.d) + '</b> 💗'
-        : s.hist.length ? 'Son sayım: <b>' + s.hist[0].n + ' hareket · ' + mins(s.hist[0].d) + '</b>' : 'Süre ilk dokunuşla başlar';
-      $('kHist').innerHTML = s.hist.slice(0, 7).map(function (h) {
-        return '<li><span>' + dayTime(h.s) + '</span><span><b>' + h.n + ' hareket</b> · ' + mins(h.d) + '</span></li>';
-      }).join('');
-    }
-    $('kTap').addEventListener('click', function () {
-      bump(this); done = null;
-      if (!s.cur) s.cur = { taps: [] };
-      s.cur.taps.push(Date.now());
-      if (s.cur.taps.length >= KICK_GOAL) done = kClose(s);
-      stSet(KICK_KEY, s); draw();
-    });
-    $('kUndo').addEventListener('click', function () {
-      if (!s.cur) return;
-      s.cur.taps.pop(); if (!s.cur.taps.length) s.cur = null;
-      stSet(KICK_KEY, s); draw();
-    });
-    $('kNew').addEventListener('click', function () { done = kClose(s); stSet(KICK_KEY, s); draw(); });
-    draw();
-    I.timers.push(setInterval(function () { if (s.cur) draw(); }, 1000));
   }
 
   /* Kasılma ölçer: süre ve aralık, son bir saatin özeti */
@@ -2382,41 +2337,81 @@
     I.timers.push(setInterval(draw, 1000));
   }
 
-  /* Hastane çantası */
-  var BAG = [
-    ['a', 'Anne için', ['Rahat gecelik (2–3 adet)', 'Sabahlık', 'Terlik ve çorap', 'Emzirme sütyeni', 'Göğüs pedi', 'Lohusa pedi', 'Tek kullanımlık külot',
-      'Diş fırçası, şampuan, tarak', 'Dudak kremi', 'Uzun şarj kablosu', 'Su şişesi ve atıştırmalık', 'Eve dönüş kıyafeti']],
-    ['b', 'Ayla için', ['Zıbın (3–4 adet)', 'Tulum (3–4 adet)', 'Patik ve çorap', 'Bere', 'Eldiven', 'Kundak ve battaniye', 'Yenidoğan bezi', 'Islak mendil',
-      'Ağız mendili', 'Eve dönüş kıyafeti', 'Ana kucağı (araba koltuğu)']],
-    ['c', 'Evraklar', ['Kimlik kartları', 'Sigorta / hastane kartı', 'Gebelik takip dosyası', 'Tahlil ve ultrason sonuçları', 'Kan grubu kartı']]
-  ];
-  function bState() { var s = stGet(BAG_KEY, null) || {}; s.done = s.done || {}; s.hide = s.hide || {}; s.extra = s.extra || {}; return s; }
-  function bItems(s) {
-    return BAG.map(function (g) {
+  /* Listeler: hastane çantası, yapılacaklar, ev için. Aynı motor: işaretle, ekle, çıkar */
+  var LISTS = {
+    bag: { key: 'ayla.bag', label: 'Hastane çantası', title: 'Hazır mıyız?', groups: [
+      ['a', 'Anne için', ['Rahat gecelik (2–3 adet)', 'Sabahlık', 'Terlik ve çorap', 'Emzirme sütyeni', 'Göğüs pedi', 'Lohusa pedi', 'Tek kullanımlık külot',
+        'Diş fırçası, şampuan, tarak', 'Dudak kremi', 'Uzun şarj kablosu', 'Su şişesi ve atıştırmalık', 'Eve dönüş kıyafeti']],
+      ['b', 'Ayla için', ['Zıbın (3–4 adet)', 'Tulum (3–4 adet)', 'Patik ve çorap', 'Bere', 'Eldiven', 'Kundak ve battaniye', 'Yenidoğan bezi', 'Islak mendil',
+        'Ağız mendili', 'Eve dönüş kıyafeti', 'Ana kucağı (araba koltuğu)']],
+      ['c', 'Evraklar', ['Kimlik kartları', 'Sigorta / hastane kartı', 'Gebelik takip dosyası', 'Tahlil ve ultrason sonuçları', 'Kan grubu kartı']]
+    ] },
+    todo: { key: 'ayla.todo', label: 'Doğumdan önce', title: 'Yapılacaklar', week: true,
+      intro: 'Her işin bir hafta hedefi var. Süresi geçen gruplar pembe görünür.', groups: [
+      ['w32', 32, ['Doğum planını doktorla konuşmak', 'Doğuma hazırlık ve emzirme kursu', 'Bebek odasını hazırlamak', 'Beşiği kurmak']],
+      ['w34', 34, ['Hastane ön kaydı ve sigorta onayı', 'Çocuk doktorunu seçmek', 'Araba koltuğunu arabaya takmak', 'Bebek çamaşırlarını hassas deterjanla yıkamak',
+        'Doğum iznini işyerine bildirmek']],
+      ['w36', 36, ['Hastane çantasını tamamlamak', 'Hastane yolunu öğrenmek, bir kez gece de gitmek', 'Doğumda kim gelecek, evde kim kalacak: konuşmak',
+        'Buzluğa birkaç hazır yemek koymak']],
+      ['w38', 38, ['Telefonlar şarjlı, powerbank dolu', 'İlk haftalar için yardım planı', 'Arabada her zaman yarım depo benzin']]
+    ] },
+    home: { key: 'ayla.home', label: 'Ev için', title: 'Evde lazım olacaklar', gift: true,
+      intro: 'Aldıklarınızı işaretleyin. Hediye geldiyse kimden geldiğini yazın, teşekkür ederken lazım olur.', groups: [
+      ['u', 'Uyku', ['Beşik veya park yatak', 'Yatak ve alez (2 adet)', 'Çarşaf (3 adet)', 'Uyku tulumu', 'Gece lambası', 'Bebek telsizi / kamera']],
+      ['k', 'Bakım ve banyo', ['Alt değiştirme minderi', 'Bebek küveti', 'Bebek havlusu (2–3)', 'Bebek şampuanı', 'Pişik kremi', 'Tırnak makası', 'Ateş ölçer',
+        'Burun aspiratörü']],
+      ['m', 'Beslenme', ['Emzirme yastığı', 'Biberon (2–3)', 'Biberon fırçası ve kurutma rafı', 'Sterilizatör', 'Göğüs pompası', 'Ağız bezleri']],
+      ['d', 'Dışarı çıkarken', ['Bebek arabası', 'Kanguru veya sling', 'Bez çantası', 'Araba güneşliği']]
+    ] }
+  };
+  function lState(cfg) {
+    var s = stGet(cfg.key, null) || {};
+    s.done = s.done || {}; s.hide = s.hide || {}; s.extra = s.extra || {}; s.from = s.from || {};
+    return s;
+  }
+  function lGroups(cfg, s) {
+    return cfg.groups.map(function (g) {
       var items = g[2].map(function (t, i) { return { id: g[0] + i, t: t }; }).concat(s.extra[g[0]] || []);
-      return { k: g[0], name: g[1], items: items.filter(function (it) { return !s.hide[it.id]; }) };
+      return { k: g[0], week: cfg.week ? g[1] : 0, name: cfg.week ? g[1] + '. haftaya kadar' : g[1],
+        items: items.filter(function (it) { return !s.hide[it.id]; }) };
     });
   }
-  function bCount(s) {
-    var n = 0, d = 0;
-    bItems(s).forEach(function (g) { g.items.forEach(function (it) { n++; if (s.done[it.id]) d++; }); });
-    return { n: n, d: d };
+  function lCount(cfg, s) {
+    var r = { n: 0, d: 0, late: 0, next: 0, gift: 0 }, wk = gaWeek(Date.now());
+    lGroups(cfg, s).forEach(function (g) {
+      g.items.forEach(function (it) {
+        r.n++;
+        if (s.done[it.id]) { r.d++; if (s.from[it.id]) r.gift++; }
+        else if (g.week && wk >= g.week) r.late++;
+        else if (g.week && !r.next) r.next = g.week;
+      });
+    });
+    return r;
   }
-  function panelBag() {
-    $('inLabel').textContent = 'Hastane çantası';
-    $('inTitle').textContent = 'Hazır mıyız?';
-    var s = bState();
+  function panelList(kind) {
+    var cfg = LISTS[kind], s = lState(cfg), saveT = null;
+    $('inLabel').textContent = cfg.label;
+    $('inTitle').textContent = cfg.title;
+    function save() { stSet(cfg.key, s); }
     function prog() {
-      var c = bCount(s);
-      $('bProg').innerHTML = '<b>' + c.d + '/' + c.n + '</b> hazır' + (c.n && c.d === c.n ? ' · çanta tamam 🎉' : '');
-      $('bBar').style.width = (c.n ? c.d / c.n * 100 : 0) + '%';
+      var c = lCount(cfg, s);
+      $('lProg').innerHTML = '<b>' + c.d + '/' + c.n + '</b> ' + (cfg.week ? 'yapıldı' : 'hazır') +
+        (c.late ? ' · <span style="color:var(--pink)">' + c.late + ' işin süresi geçti</span>' : '') +
+        (c.gift ? ' · ' + c.gift + ' hediye' : '') + (c.n && c.d === c.n ? ' · hepsi tamam 🎉' : '');
+      $('lBar').style.width = (c.n ? c.d / c.n * 100 : 0) + '%';
     }
     function render(focusGroup) {
-      $('inBody').innerHTML = '<div class="kmeta" id="bProg" style="text-align:left;margin-top:14px" aria-live="polite"></div><div class="bprog"><i id="bBar"></i></div>' +
-        bItems(s).map(function (g) {
-          return '<div class="bgrp"><h3>' + g.name + '</h3>' + g.items.map(function (it) {
-            return '<div class="bitem"><input type="checkbox" id="bi_' + it.id + '" data-id="' + it.id + '"' + (s.done[it.id] ? ' checked' : '') + '>' +
-              '<label for="bi_' + it.id + '">' + esc(it.t) + '</label>' +
+      var wk = gaWeek(Date.now());
+      $('inBody').innerHTML = (cfg.intro ? '<p class="inp">' + cfg.intro + '</p>' : '') +
+        '<div class="kmeta" id="lProg" style="text-align:left;margin-top:14px" aria-live="polite"></div><div class="bprog"><i id="lBar"></i></div>' +
+        lGroups(cfg, s).map(function (g) {
+          var late = g.week && wk >= g.week && g.items.some(function (it) { return !s.done[it.id]; });
+          return '<div class="bgrp"><h3' + (late ? ' class="late"' : '') + '>' + g.name + (late ? ' · süresi geçti' : '') + '</h3>' + g.items.map(function (it) {
+            var on = !!s.done[it.id];
+            return '<div class="bitem"><input type="checkbox" id="li_' + it.id + '" data-id="' + it.id + '"' + (on ? ' checked' : '') + '>' +
+              '<div class="bmain"><label for="li_' + it.id + '">' + esc(it.t) + '</label>' +
+              (cfg.gift ? '<input class="tin bfrom" data-from="' + it.id + '" maxlength="60" placeholder="Hediye ise kimden?" aria-label="' + esc(it.t) + ' kimden geldi" autocomplete="off" value="' +
+                esc(s.from[it.id] || '') + '"' + (on ? '' : ' hidden') + '>' : '') + '</div>' +
               '<button class="bdel" type="button" data-del="' + it.id + '" data-g="' + g.k + '" aria-label="' + esc(it.t) + ' listeden çıkar">✕</button></div>';
           }).join('') +
           '<form class="badd" data-g="' + g.k + '"><input class="tin" name="t" maxlength="80" placeholder="Bir şey ekle…" aria-label="' + g.name + ' listesine ekle" autocomplete="off">' +
@@ -2430,7 +2425,22 @@
       var id = e.target.getAttribute && e.target.getAttribute('data-id');
       if (!id) return;
       if (e.target.checked) s.done[id] = true; else delete s.done[id];
-      stSet(BAG_KEY, s); prog();
+      var fr = box.querySelector('[data-from="' + id + '"]');
+      if (fr) fr.hidden = !e.target.checked;
+      save(); prog();
+      if (cfg.week) {                                          // grup başlığındaki "süresi geçti" güncellensin
+        var wk = gaWeek(Date.now()), grp = e.target.closest('.bgrp'), h = grp.querySelector('h3');
+        var g = lGroups(cfg, s).filter(function (x) { return x.k === grp.querySelector('form').getAttribute('data-g'); })[0];
+        var late = g.week && wk >= g.week && g.items.some(function (it) { return !s.done[it.id]; });
+        h.className = late ? 'late' : ''; h.textContent = g.name + (late ? ' · süresi geçti' : '');
+      }
+    };
+    box.oninput = function (e) {
+      var id = e.target.getAttribute && e.target.getAttribute('data-from');
+      if (!id) return;
+      var v = e.target.value.trim();
+      if (v) s.from[id] = v; else delete s.from[id];
+      clearTimeout(saveT); saveT = setTimeout(function () { save(); prog(); }, 300);
     };
     box.onclick = function (e) {
       var b = e.target.closest && e.target.closest('[data-del]');
@@ -2439,8 +2449,8 @@
         var id = b.getAttribute('data-del'), g = b.getAttribute('data-g');
         if (/^x/.test(id)) s.extra[g] = (s.extra[g] || []).filter(function (it) { return it.id !== id; });
         else s.hide[id] = true;
-        delete s.done[id];
-        stSet(BAG_KEY, s); render();
+        delete s.done[id]; delete s.from[id];
+        save(); render();
       });
     };
     box.onsubmit = function (e) {
@@ -2448,7 +2458,7 @@
       var f = e.target, g = f.getAttribute('data-g'), t = f.t.value.trim();
       if (!t) return;
       (s.extra[g] = s.extra[g] || []).push({ id: 'x' + Date.now().toString(36), t: t });
-      stSet(BAG_KEY, s); render(g);
+      save(); render(g);
     };
     render();
   }
@@ -2505,20 +2515,21 @@
   /* Kart üzerindeki kısa durumlar */
   function toolsStatus() {
     if (!$('tools')) return;
-    var now = Date.now(), k = kState(), c = cState(), b = bCount(bState()), notes = stGet(NOTE_KEY, []);
-    var kt = k.cur ? 'Sayım sürüyor: ' + k.cur.taps.length
-      : k.hist.length && diffDays(midnight(new Date()), midnight(new Date(k.hist[0].s))) === 0 ? 'Bugün ' + k.hist[0].n + ' · ' + mins(k.hist[0].d) : 'Dokunarak sayın';
-    setText($('sKicks'), kt);
-    setText($('sContr'), c.run ? 'Şu an sürüyor' : c.list.length ? 'Son: ' + dayTime(c.list[0].s) : 'Süre ve aralık');
+    var c = cState(), notes = stGet(NOTE_KEY, []), ga = diffDays(midnight(new Date()), lmp) - adj;
+    var b = lCount(LISTS.bag, lState(LISTS.bag)), t = lCount(LISTS.todo, lState(LISTS.todo)), h = lCount(LISTS.home, lState(LISTS.home));
+    setText($('sTodo'), t.late ? t.late + ' işin süresi geçti' : t.d === t.n ? 'Hepsi tamam' : t.d + '/' + t.n + (t.next ? ' · sıradaki ' + t.next + '. hf' : ''));
     setText($('sBag'), b.d + '/' + b.n + ' hazır');
+    setText($('sHome'), h.d + '/' + h.n + ' hazır' + (h.gift ? ' · ' + h.gift + ' hediye' : ''));
+    setText($('sContr'), c.run ? 'Şu an sürüyor' : c.list.length ? 'Son: ' + dayTime(c.list[0].s) : 'Süre ve aralık');
     setText($('sNotes'), notes.length ? notes.length + ' not' : 'Sorular, anılar');
-    var ga = diffDays(midnight(new Date()), lmp) - adj;
+    $('tTodo').classList.toggle('nudge', t.late > 0);
     $('tBag').classList.toggle('nudge', ga >= 252 && b.d < b.n);
   }
 
-  $('tKicks').addEventListener('click', function () { inOpen('kicks'); });
-  $('tContr').addEventListener('click', function () { inOpen('contr'); });
+  $('tTodo').addEventListener('click', function () { inOpen('todo'); });
   $('tBag').addEventListener('click', function () { inOpen('bag'); });
+  $('tHome').addEventListener('click', function () { inOpen('home'); });
+  $('tContr').addEventListener('click', function () { inOpen('contr'); });
   $('tNotes').addEventListener('click', function () { inOpen('notes'); });
 
   function inOpen(kind) {
@@ -2530,9 +2541,8 @@
       $('inTitle').textContent = 'Ayla nereden geliyor?';
       nameRun();
     } else if (kind === 'sign') panelSign();
-    else if (kind === 'kicks') panelKicks();
     else if (kind === 'contr') panelContr();
-    else if (kind === 'bag') panelBag();
+    else if (LISTS[kind]) panelList(kind);
     else if (kind === 'notes') panelNotes();
     else panelWeather();
     $('inOv').setAttribute('data-kind', kind);
