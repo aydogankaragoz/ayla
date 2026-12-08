@@ -1,0 +1,27 @@
+// Edit src/index.html, then run `npm run build`. It writes the minified,
+// mangled index.html that GitHub Pages serves from the repo root.
+import { readFile, writeFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
+import { minify } from 'html-minifier-terser';
+
+const src = await readFile(new URL('./src/index.html', import.meta.url), 'utf8');
+const out = await minify(src, {
+  collapseWhitespace: true,
+  conservativeCollapse: false,
+  removeComments: true,
+  removeRedundantAttributes: true,
+  removeScriptTypeAttributes: true,
+  removeStyleLinkTypeAttributes: true,
+  useShortDoctype: true,
+  minifyCSS: { level: 1 },
+  minifyJS: {
+    ecma: 2015,
+    compress: { passes: 2, drop_debugger: true },
+    mangle: { toplevel: true },
+    format: { comments: false }
+  }
+});
+const html = '<!-- Generated from src/index.html by `npm run build`. Do not edit. -->\n' + out;
+await writeFile(new URL('./index.html', import.meta.url), html);
+const kb = n => (n / 1024).toFixed(1) + ' KB';
+console.log(`src ${kb(src.length)} (gzip ${kb(gzipSync(src).length)}) -> index.html ${kb(html.length)} (gzip ${kb(gzipSync(html).length)})`);
