@@ -2050,7 +2050,36 @@
   function daysLeft() { return diffDays(due, midnight(nowDate())); }
   function birthDay() { return isBorn() ? born : due; }
   function sinceKnown() { return (nowMs() - KNOWN) / DAY; }
+  /* Ana ekrana eklenmiş uygulama: simgede kalan gün (iOS'ta bildirim izni ister), ekran kararmasın */
+  var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  function badgeAsk() {
+    return standalone && !!navigator.setAppBadge && !!window.Notification && Notification.permission === 'default' && !isBorn() && daysLeft() > 0;
+  }
+  var badgeN = -1;
+  function badgeSync() {                                          // gerçek saate göre; halka çevrilince değişmez
+    if (!navigator.setAppBadge || !window.Notification || Notification.permission !== 'granted') return;
+    var n = isBorn() ? 0 : Math.max(0, diffDays(due, midnight(new Date())));
+    if (n === badgeN) return;
+    badgeN = n;
+    try { (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).then(null, function () { badgeN = -1; }); } catch (e) { badgeN = -1; }
+  }
+  function badgeAskNow() {
+    var done = false;
+    function after() { if (done) return; done = true; badgeSync(); factNext(); }
+    try { var r = Notification.requestPermission(after); if (r && r.then) r.then(after, after); } catch (e) { after(); }
+  }
+  var WL = null;
+  function wakeOn() {                                             // açıkken ekran kararmasın
+    if (!navigator.wakeLock || document.hidden || WL) return;
+    try {
+      navigator.wakeLock.request('screen').then(function (l) {
+        WL = l;
+        l.addEventListener('release', function () { WL = null; });
+      }, function () { /* yoksay */ });
+    } catch (e) { /* yoksay */ }
+  }
   var FACTS = [
+    { id: 'badge', e: '🔔', open: 'badge', t: function () { return badgeAsk() ? 'Uygulama simgesinde kalan gün yazsın mı?' : null; } },
     { id: 'name', e: '✨', open: 'name', after: 1, t: function () { return isAyla ? 'Aydoğan + Lale = Ayla. Nasıl mı?' : null; } },
     { id: 'halo', e: '🌙', after: 1, t: function () { return isAyla ? 'Ayla, ayın çevresindeki ışık halkası demek' : null; } },
     { id: 'moon', e: function () { return MOON_E[moonIdx(nowMs())]; }, t: function () {
@@ -2116,7 +2145,8 @@
       if (!left.length) left = all;
     }
     // İsim hikâyesi ilk gelen not olsun
-    var f = factSeen.length === 0 && !cur && left.filter(function (x) { return x.id === 'name'; })[0] || left[Math.floor(Math.random() * left.length)];
+    var f = !cur && all.filter(function (x) { return x.id === 'badge'; })[0] ||   // karar verilene kadar her açılışta önce izin sorusu
+            factSeen.length === 0 && !cur && left.filter(function (x) { return x.id === 'name'; })[0] || left[Math.floor(Math.random() * left.length)];
     if (f) { factSeen.push(f.id); try { localStorage.setItem(factKey, JSON.stringify(factSeen)); } catch (e) { /* yoksay */ } }
     return f || null;
   }
@@ -2584,7 +2614,10 @@
   $('inOv').addEventListener('click', function (e) { if (e.target === $('inOv')) inClose(); });
   $('nameBtn').addEventListener('click', function () { if (isAyla) inOpen('name'); });
   $('dueSign').addEventListener('click', function () { inOpen('sign'); });
-  $('fact').addEventListener('click', function () { if (cur && cur.open) inOpen(cur.open); else factNext(); });
+  $('fact').addEventListener('click', function () {
+    if (cur && cur.open === 'badge') badgeAskNow();
+    else if (cur && cur.open) inOpen(cur.open); else factNext();
+  });
 
   function render() {
     var real = new Date(), now = nowDate();
@@ -3656,6 +3689,10 @@
     else if (mqLight.addListener) mqLight.addListener(render);
   }
   requestAnimationFrame(liveLoop);   // haneler sürekli büyüyor
+  wakeOn(); badgeSync();
+  setInterval(badgeSync, 60000);   // gece yarısı gün değişince simge de değişsin
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { wakeOn(); badgeSync(); } });
+  document.addEventListener('pointerdown', wakeOn, true);   // bazı tarayıcılar ilk dokunuşu bekler
   setInterval(pixelShift, 180000);
   restartRotation();
 })();
