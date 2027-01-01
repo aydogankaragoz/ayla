@@ -2,7 +2,9 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="theme-color" content="#160e29">
 <title>Ayla’mız Geliyor</title>
 <meta name="description" content="Ayla’nın doğumuna geri sayım">
@@ -60,7 +62,8 @@
   /* Fraunces harfleri gebelik ilerledikçe yumuşar (SOFT ekseni, genişlik değişmez); --soft JS'ten gelir */
   *{font-variation-settings:'SOFT' var(--soft,0)}
   html,body{width:100%;height:100%;overflow:hidden;background:var(--bg1);color:var(--ink);
-    font-family:Nunito,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+    font-family:Nunito,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased;
+    touch-action:pan-x pan-y}                                 /* sayfa yakınlaşmasın; fotoğraf kendi görünümünde büyür */
   body{background:linear-gradient(160deg,var(--bg1),var(--bg2))}
   /* Gökyüzü: geçen her gün bir yıldız yanar, ay tamamlanan kadar dolar (Ayla = ay halesi) */
   #sky{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;display:block}
@@ -76,7 +79,16 @@
   .who{display:flex;align-items:center;flex:1 1 auto;min-width:0;margin-right:36px}
   .who picture{display:contents}
   .photo{width:132px;height:132px;border-radius:50%;object-fit:cover;margin-right:30px;
-    border:4px solid var(--pink);box-shadow:0 10px 28px var(--shadow)}
+    border:4px solid var(--pink);box-shadow:0 10px 28px var(--shadow);cursor:zoom-in;-webkit-tap-highlight-color:transparent}
+  .photo:focus{outline:4px solid var(--ink);outline-offset:4px} .photo:focus:not(:focus-visible){outline:none}
+  #inOv[data-kind="photo"] .inc{max-width:820px}
+  .phz{position:relative;width:100%;max-width:66vh;margin:14px auto 0;overflow:hidden;border-radius:28px;background:#000;
+    touch-action:none;cursor:zoom-in;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .phz:before{content:'';display:block;padding-top:100%}
+  .phz.on{cursor:grab}
+  .phz img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%;-webkit-user-drag:none}
+  .phh{margin-top:14px;color:var(--dim);font-size:20px;font-weight:700;text-align:center}
+  html.m .phz{border-radius:20px} html.m .phh{font-size:14px}
   h1{font-family:Fraunces,Georgia,serif;font-weight:700;font-size:66px;letter-spacing:-1px;line-height:1}
   h1 .heart{font-size:54px;margin-left:10px;vertical-align:6px}
   .sub{color:var(--muted);font-size:25px;margin-top:12px;font-weight:600}
@@ -638,7 +650,7 @@
 <div id="stage">
   <header>
     <div class="who">
-      <picture><source srcset="ayla.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)"><source srcset="ayla.gif" media="(prefers-reduced-motion: no-preference)"><img class="photo" alt="Ayla" src="ayla.jpg" width="320" height="320" decoding="async"></picture>
+      <picture><source srcset="ayla.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)"><source srcset="ayla.gif" media="(prefers-reduced-motion: no-preference)"><img class="photo" id="photo" alt="Ayla" role="button" tabindex="0" aria-label="Fotoğrafı büyüt" src="ayla.jpg" width="320" height="320" decoding="async"></picture>
       <div>
       <h1><button class="nameb" id="nameBtn" type="button" aria-label="Ayla isminin hikâyesi"><span id="title">Ayla’mız geliyor</span></button><span class="heart emoji">💗</span></h1>
       <button class="fact" id="fact" type="button"><span class="emoji" id="factE"></span><span id="factT"></span><span class="factgo" id="factGo" hidden>›</span></button>
@@ -2286,6 +2298,90 @@
     }).join('') + '</div>';
     $('inBody').innerHTML = html;
   }
+  /* Fotoğraf: sayfa yakınlaşmıyor; burada iki parmak, çift dokunma ya da tekerlekle büyür, sürükleyerek gezilir */
+  function panelPhoto() {
+    $('inLabel').textContent = 'Fotoğraf';
+    $('inTitle').textContent = CONFIG.name;
+    var box = $('inBody'), z = document.createElement('div'), img = document.createElement('img'), tip = document.createElement('p');
+    box.innerHTML = '';
+    z.className = 'phz';
+    img.src = $('photo').currentSrc || $('photo').src;            // başlıktakiyle aynı: hareketli ya da sabit
+    img.alt = CONFIG.name; img.draggable = false;
+    tip.className = 'phh';
+    tip.textContent = isMobile ? 'İki parmakla ya da çift dokunarak yakınlaştır' : 'Çift tıkla ya da tekerlekle yakınlaştır';
+    z.appendChild(img); box.appendChild(z); box.appendChild(tip);
+    phZoom(z, img);
+  }
+  function phZoom(box, img) {
+    var P = {}, s = 1, x = 0, y = 0, g = null, pinched = false, lastTap = 0;
+    var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function pt(e) {
+      var r = box.getBoundingClientRect(), k = box.clientWidth / (r.width || 1);   // TV sahnesi ölçekli olabilir
+      return { x: (e.clientX - r.left) * k - box.clientWidth / 2, y: (e.clientY - r.top) * k - box.clientHeight / 2 };
+    }
+    function apply(anim) {
+      var mx = (s - 1) * box.clientWidth / 2, my = (s - 1) * box.clientHeight / 2;
+      x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y));
+      img.style.transition = anim && !calm ? 'transform .28s cubic-bezier(.16,1,.3,1)' : 'none';
+      img.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
+      box.className = 'phz' + (s > 1.02 ? ' on' : '');
+    }
+    function zoomAt(ns, p) {
+      ns = Math.max(1, Math.min(4, ns));
+      x = p.x - (p.x - x) * ns / s; y = p.y - (p.y - y) * ns / s; s = ns;
+    }
+    function begin() {
+      var ids = Object.keys(P);
+      if (ids.length >= 2) {
+        var a = P[ids[0]], b = P[ids[1]];
+        pinched = true;
+        g = { d: Math.max(10, Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y))), s: s, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, x: x, y: y };
+      } else if (ids.length === 1) g = { px: P[ids[0]].x, py: P[ids[0]].y, x: x, y: y, moved: false };
+      else g = null;
+    }
+    box.addEventListener('pointerdown', function (e) {
+      P[e.pointerId] = pt(e);
+      try { box.setPointerCapture(e.pointerId); } catch (er) { /* yoksay */ }
+      begin(); e.preventDefault();
+    });
+    box.addEventListener('pointermove', function (e) {
+      if (!P[e.pointerId] || !g) return;
+      P[e.pointerId] = pt(e);
+      var ids = Object.keys(P);
+      if (ids.length >= 2 && g.d) {
+        var a = P[ids[0]], b = P[ids[1]], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        var ns = Math.max(1, Math.min(4, g.s * Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)) / g.d));
+        x = g.mx - (g.mx - g.x) * ns / g.s + (mx - g.mx);
+        y = g.my - (g.my - g.y) * ns / g.s + (my - g.my);
+        s = ns;
+      } else if (ids.length === 1 && g.px !== undefined) {
+        var q = P[ids[0]];
+        if (Math.abs(q.x - g.px) + Math.abs(q.y - g.py) > 8) g.moved = true;
+        x = g.x + q.x - g.px; y = g.y + q.y - g.py;
+      }
+      apply(false);
+    });
+    function end(e) {
+      var p = P[e.pointerId];
+      if (!p) return;
+      delete P[e.pointerId];
+      if (!Object.keys(P).length) {
+        if (e.type === 'pointerup' && !pinched && g && !g.moved) {              // dokunma: ikincisi çabuk gelirse büyüt / geri al
+          var t = Date.now();
+          if (t - lastTap < 320) { zoomAt(s > 1.02 ? 1 : 2.5, p); apply(true); lastTap = 0; } else lastTap = t;
+        }
+        pinched = false;
+      }
+      begin();
+    }
+    box.addEventListener('pointerup', end);
+    box.addEventListener('pointercancel', end);
+    box.addEventListener('dblclick', function (e) { e.preventDefault(); });
+    box.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      zoomAt(s * Math.exp(-e.deltaY * 0.002), pt(e)); apply(false);
+    }, { passive: false });
+  }
   function panelWeather() {
     $('inLabel').textContent = 'İzmir’de Şubat ortası';
     $('inTitle').textContent = 'Doğum günü havası';
@@ -2584,7 +2680,8 @@
       $('inLabel').textContent = 'İsminin hikâyesi';
       $('inTitle').textContent = 'Ayla nereden geliyor?';
       nameRun();
-    } else if (kind === 'sign') panelSign();
+    } else if (kind === 'photo') panelPhoto();
+    else if (kind === 'sign') panelSign();
     else if (kind === 'contr') panelContr();
     else if (LISTS[kind]) panelList(kind);
     else if (kind === 'notes') panelNotes();
@@ -2613,6 +2710,11 @@
   $('inx').addEventListener('click', inClose);
   $('inOv').addEventListener('click', function (e) { if (e.target === $('inOv')) inClose(); });
   $('nameBtn').addEventListener('click', function () { if (isAyla) inOpen('name'); });
+  $('photo').addEventListener('click', function () { inOpen('photo'); });
+  $('photo').addEventListener('keydown', function (e) { if (e.keyCode === 13 || e.keyCode === 32) { e.preventDefault(); inOpen('photo'); } });
+  /* iOS, yakınlaştırma kapatma ayarını yok sayar; iki parmak hareketini burada durdur (fotoğraf görünümü kendi hesaplar) */
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  document.addEventListener('gesturechange', function (e) { e.preventDefault(); });
   $('dueSign').addEventListener('click', function () { inOpen('sign'); });
   $('fact').addEventListener('click', function () {
     if (cur && cur.open === 'badge') badgeAskNow();
@@ -3690,15 +3792,19 @@
   }
   requestAnimationFrame(liveLoop);   // haneler sürekli büyüyor
   wakeOn(); badgeSync();
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))   // internetsizken de son haliyle açılsın (sw.js)
+  // internetsizken de anında açılsın (sw.js); yerelde eski kopya göstermesin diye yalnızca ?sw=1 ile
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || qp('sw') === '1'))
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').then(null, function () { /* yoksay */ }); });
+  var fresh = false;                                              // yeni sürüm arkada indi: uygulamaya dönülünce yenile
+  if (navigator.serviceWorker && navigator.serviceWorker.addEventListener)
+    navigator.serviceWorker.addEventListener('message', function (e) { if (e.data === 'ayla-new') fresh = true; });
   setInterval(badgeSync, 60000);   // gece yarısı gün değişince simge de değişsin
   function badgeShow() {                                          // iOS uygulamayı çoğu zaman baştan açmaz, kaldığı yerden sürdürür
     if (!badgeAsk() || (cur && cur.id === 'badge') || I.open || H.open || U.open) return;
     var f = FACTS.filter(function (x) { return x.id === 'badge'; })[0];
     if (f) factPaint(f);
   }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { wakeOn(); badgeSync(); badgeShow(); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (fresh && !I.open && !H.open && !U.open) { location.reload(); return; } wakeOn(); badgeSync(); badgeShow(); } });
   window.addEventListener('pageshow', badgeShow);
   document.addEventListener('pointerdown', wakeOn, true);   // bazı tarayıcılar ilk dokunuşu bekler
   setInterval(pixelShift, 180000);
