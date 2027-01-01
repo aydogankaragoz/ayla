@@ -3690,8 +3690,16 @@
   }
   requestAnimationFrame(liveLoop);   // haneler sürekli büyüyor
   wakeOn(); badgeSync();
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))   // internetsizken de son haliyle açılsın (sw.js)
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').then(null, function () { /* yoksay */ }); });
   setInterval(badgeSync, 60000);   // gece yarısı gün değişince simge de değişsin
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { wakeOn(); badgeSync(); } });
+  function badgeShow() {                                          // iOS uygulamayı çoğu zaman baştan açmaz, kaldığı yerden sürdürür
+    if (!badgeAsk() || (cur && cur.id === 'badge') || I.open || H.open || U.open) return;
+    var f = FACTS.filter(function (x) { return x.id === 'badge'; })[0];
+    if (f) factPaint(f);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { wakeOn(); badgeSync(); badgeShow(); } });
+  window.addEventListener('pageshow', badgeShow);
   document.addEventListener('pointerdown', wakeOn, true);   // bazı tarayıcılar ilk dokunuşu bekler
   setInterval(pixelShift, 180000);
   restartRotation();
