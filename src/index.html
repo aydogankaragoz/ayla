@@ -53,7 +53,7 @@
   html[data-theme="light"] .ov{
     --ink:#fbf3f7; --muted:#cfbfdd; --dim:#ab9abf;
     --pink:#f7a8c4; --peach:#ffcc9e; --mint:#97e2cf; --lilac:#c9b2ff;
-    --tint:255,255,255; --pk:247,168,196; --mt:151,226,207; --line:rgba(255,255,255,.11);
+    --tint:255,255,255; --pk:247,168,196; --mt:151,226,207; --peach-rgb:255,204,158; --line:rgba(255,255,255,.11);
   }
   /* Gece: TV kısılır, kıpırtı azalır */
   html[data-night] #stage{opacity:.55}
@@ -119,7 +119,7 @@
   html:not(.m) .count>.label,html:not(.m) .count .minor,html:not(.m) .count .due{grid-column:1 / 3}
   html:not(.m) .count .huge{font-size:184px;letter-spacing:-6px;line-height:.9;margin-top:6px}
   html:not(.m) .count .unit{margin:0 0 0 18px;font-size:36px;line-height:1.1}
-  html:not(.m) .count .minor{margin-top:6px}
+  html:not(.m) .count .minor{margin-top:6px;font-size:25px;font-weight:600}
   html:not(.m) .count .due{align-self:end}
   /* Akan küçük haneler canlılığı taşır ama ana sayıyla yarışmasın */
   .pct .tail,.tl2{opacity:.62}
@@ -514,6 +514,14 @@
   html.m .fact .emoji{font-size:17px;line-height:19px;margin-right:6px}
   html.m .factgo{margin-left:4px;align-self:flex-end}
   html.m .signb{min-height:36px;padding-top:8px}
+  /* Kalan gün: dokununca doğuma kadarki takvim açılır */
+  .herob{display:block;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  .herob>span{display:block}
+  .herob:focus{outline:4px solid var(--ink);outline-offset:6px;border-radius:8px}
+  .herob:focus:not(:focus-visible){outline:none}
+  .herob:disabled,.minor.signb:disabled{cursor:default}
+  html:not([data-born]) .page.on .huge,html:not([data-born]) .page.on .unit{pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
 
   .inc{max-width:940px;max-height:100%;overflow-y:auto;overscroll-behavior:contain}
   .inp{font-size:24px;line-height:1.4;font-weight:600;color:var(--muted);margin-top:14px;text-wrap:pretty}
@@ -553,6 +561,41 @@
   .sgcol .e{font-size:21px;font-weight:800;color:var(--mint);margin-top:12px}
   .sgcol p{font-size:22px;line-height:1.35;font-weight:600;color:var(--muted);margin-top:8px;text-wrap:pretty}
   .inc .nrow>span{font-size:22px}
+
+  /* ---- Doğuma kadar takvim ---- */
+  #inOv[data-kind="cal"] .inc{max-width:1180px;scroll-padding-top:120px}
+  .cald{position:sticky;top:-34px;z-index:2;margin:0 -44px;padding:14px 44px;background:#22153a}   /* uzun takvimde seçilen günün bilgisi üstte kalsın */
+  .cald b{display:block;font-size:26px;font-weight:800;line-height:1.25}
+  .cald span{display:block;font-size:21px;font-weight:700;line-height:1.35;color:var(--muted);margin-top:2px;min-height:1.35em}
+  .calms{display:flex;flex-wrap:wrap;margin:0 -24px}
+  .calm{flex:1 1 440px;min-width:0;padding:10px 24px 0}
+  .calm h3{font-family:Fraunces,Georgia,serif;font-size:32px;font-weight:700;line-height:1.2;color:var(--pink)}
+  .calr{display:flex;align-items:center;border-radius:14px;margin-top:4px;border:1px solid transparent}
+  .calr>*{flex:1 1 0;min-width:0;text-align:center}
+  .calr .cw{flex:0 0 46px;font-size:16px;font-weight:800;color:var(--dim)}
+  .calr .ce{flex:0 0 46px;font-size:24px}
+  .calr.hd{font-size:16px;font-weight:800;color:var(--dim);margin-top:8px}
+  .calr.dw{background:rgba(var(--peach-rgb),.13);border-color:rgba(var(--peach-rgb),.5)}
+  .calr.dw .cw{color:var(--peach)}
+  .cg{position:relative;display:flex;align-items:center;justify-content:center;height:46px;padding:0;background:none;border:0;color:var(--ink);
+    font:inherit;font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  .cg.we{color:var(--muted)}
+  .cg.off{color:var(--dim);opacity:.5;cursor:default}
+  .cg i{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;font-style:normal;border:2px solid transparent}
+  .cg.sel i{border-color:var(--ink)}
+  .cg.td i{background:var(--pink);color:#2a1740}
+  .cg.dd i{background:var(--peach);color:#2a1740}
+  .cg.tm:after{content:'';position:absolute;left:50%;bottom:1px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--mint)}
+  .cg:focus{outline:3px solid var(--ink);outline-offset:-1px;border-radius:12px}
+  .cg:focus:not(:focus-visible){outline:none}
+  .calk{display:flex;flex-wrap:wrap;margin-top:12px;font-size:17px;font-weight:700;color:var(--muted)}
+  .calk span{display:flex;align-items:center;margin:4px 22px 0 0}
+  .calk i{width:14px;height:14px;border-radius:50%;margin-right:8px;background:var(--pink)}
+  .calk .k2{background:var(--peach)} .calk .k4{width:8px;height:8px;background:var(--mint)}
+  .calk .k3{width:24px;border-radius:5px;background:rgba(var(--peach-rgb),.13);border:1px solid rgba(var(--peach-rgb),.5)}
+  .cals{display:grid;grid-template-columns:repeat(6,1fr);grid-column-gap:16px;grid-row-gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .cals b{display:block;font-family:Fraunces,Georgia,serif;font-size:32px;font-weight:700;line-height:1.1;white-space:nowrap}
+  .cals span{display:block;font-size:17px;font-weight:700;line-height:1.3;color:var(--muted);margin-top:4px}
 
   /* ---- Hazırlık: tekme, kasılma, çanta, notlar (yalnız telefonda, doğumdan önce) ---- */
   .tools{display:none}
@@ -626,6 +669,18 @@
     .sgcol .d{font-size:13px}
     .sgcol .e{font-size:14px;margin-top:6px}
     .sgcol p{font-size:14px;margin-top:4px}
+    #inOv[data-kind="cal"] .inc{scroll-padding-top:90px}
+    .cald{top:-20px;margin:0 -18px;padding:10px 18px}
+    .cald b{font-size:17px} .cald span{font-size:14px}
+    .calms{display:block;margin:0} .calm{padding:8px 0 0}
+    .calm h3{font-size:24px}
+    .calr{border-radius:12px;margin-top:2px}
+    .calr .cw{flex-basis:26px;font-size:12px} .calr .ce{flex-basis:30px;font-size:18px}
+    .calr.hd{font-size:12px;margin-top:4px}
+    .cg{height:42px;font-size:16px} .cg i{width:36px;height:36px} .cg.tm:after{width:5px;height:5px;bottom:0}
+    .calk{font-size:13px;margin-top:10px} .calk span{margin-right:14px} .calk i{width:11px;height:11px;margin-right:6px}
+    .cals{grid-template-columns:repeat(3,1fr);grid-column-gap:10px;margin-top:14px;padding-top:14px}
+    .cals b{font-size:22px} .cals span{font-size:12px}
     .inc .nrow>span{font-size:14px}
     .inc .nrow b{font-size:20px}
   }
@@ -671,7 +726,7 @@
   </header>
 
   <section class="card hero" id="hero">
-    <div><div class="hnum" id="heroLeft">–</div><div class="hsub" id="heroUnit"></div></div>
+    <button class="herob" id="heroBtn" type="button"><span class="hnum" id="heroLeft">–</span><span class="hsub"><span id="heroUnit"></span><span class="factgo" id="heroGo" aria-hidden="true">›</span></span></button>
     <div class="hr"><div class="pct"><span class="sign">%</span><span id="heroPctMain"></span><span class="tail" id="heroPctTail"></span></div><div class="hsub">tamamlandı</div></div>
     <div class="hw"><div class="label">Ağırlık</div><div class="v" id="heroWt">–</div></div>
   </section>
@@ -684,7 +739,7 @@
           <div class="label" id="countLabel">Doğuma</div>
           <div class="huge" id="left">–</div>
           <div class="unit" id="leftUnit">gün kaldı</div>
-          <div class="minor" id="leftWeeks"></div>
+          <button class="minor signb" id="leftWeeks" type="button"></button>
           <div class="due">
             <div class="label" id="dueLabel">Tahmini doğum tarihi</div>
             <div class="v" id="due"></div>
@@ -1805,17 +1860,15 @@
       $('left').textContent = left;
       $('leftUnit').textContent = 'gün kaldı';
       var lw = Math.floor(left / 7), ld = left % 7;
-      var weekends = 0;
-      for (var dd = 0; dd < left; dd++) if (addDays(today, dd).getDay() === 6) weekends++;   // bugünden doğuma kalan cumartesiler
-      $('leftWeeks').textContent = lw + ' hafta' + (ld ? ' ' + ld + ' gün' : '') + ' · ' + weekends + ' hafta sonu';
+      $('leftWeeks').textContent = (lw ? wkText(left) : ld + ' gün') + ' · ' + saturdays(today, left) + ' hafta sonu ›';
     } else if (left === 0) {
       $('left').textContent = 'Bugün';
       $('leftUnit').textContent = 'tahmini doğum günü!';
-      $('leftWeeks').textContent = '';
+      $('leftWeeks').textContent = 'Takvime bak ›';
     } else {
       $('left').textContent = -left;
       $('leftUnit').textContent = 'gün geçti';
-      $('leftWeeks').textContent = 'Tahmini tarihi geçtik, her an gelebilir';
+      $('leftWeeks').textContent = 'Tahmini tarihi geçtik, her an gelebilir ›';
     }
     $('due').textContent = fmt(due, true);
     toolsStatus();
@@ -1872,7 +1925,14 @@
     heroCopy();
   }
 
+  function saturdays(from, n) {                               // bugünden doğuma kalan cumartesiler
+    var c = 0;
+    for (var i = 0; i < n; i++) if (addDays(from, i).getDay() === 6) c++;
+    return c;
+  }
   function heroCopy() {
+    $('heroBtn').disabled = $('leftWeeks').disabled = isBorn();
+    $('heroGo').hidden = isBorn();
     $('heroLeft').textContent = $('left').textContent;
     $('heroUnit').textContent = $('leftUnit').textContent;
   }
@@ -2112,7 +2172,7 @@
     { id: 'bread', e: '🥖', t: function () {
         var g = gAt((nowMs() - start) / DAY);
         return g >= 100 ? 'Şu an ' + dec(g / 200, 1) + ' ekmek ağırlığında' : null; } },
-    { id: 'sleep', e: '😴', t: function () { var n = daysLeft(); return n > 1 ? 'Doğuma ' + n + ' uyku kaldı' : null; } },
+    { id: 'sleep', e: '😴', open: 'cal', t: function () { var n = daysLeft(); return n > 1 ? 'Doğuma ' + n + ' uyku kaldı' : null; } },
     { id: 'bday', e: '🎂', after: 1, t: function () {
         var d = birthDay(), b = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate());
         return b > nowDate() ? 'İlk yaş günü: ' + fmt(b, true) : null; } },
@@ -2297,6 +2357,86 @@
       return '<div class="sgcol"><span class="sg" aria-hidden="true">' + sg(n) + '</span><b>' + n + '</b><div class="d">' + x[0] + '</div><div class="e">' + x[1] + '</div><p>' + x[2] + '</p></div>';
     }).join('') + '</div>';
     $('inBody').innerHTML = html;
+  }
+  /* Takvim: bugünden tahmini doğum gününe hafta hafta; güne dokununca o günün bilgisi */
+  var CAL = { days: [], i: 0 };
+  function calAdd(t0, t1, today) {                            // bir ayın t0–t1 arasındaki haftaları
+    var y = t0.getFullYear(), mo = t0.getMonth();
+    var first = new Date(y, mo, 1), last = new Date(y, mo + 1, 0), from = t0 > first ? t0 : first, to = t1 < last ? t1 : last;
+    var d = addDays(from, -((from.getDay() + 6) % 7)), html = '';
+    html += '<section class="calm"><h3>' + MONTHS[mo] + '</h3><div class="calr hd" aria-hidden="true"><span class="cw">hf</span>';
+    ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'].forEach(function (n) { html += '<span>' + n + '</span>'; });
+    html += '<span class="ce"></span></div>';
+    for (; d <= to; d = addDays(d, 7)) {
+      var end = addDays(d, 6), wk = Math.floor(diffDays(end, start) / 7), sz = SIZES[Math.max(4, Math.min(42, wk))];
+      html += '<div class="calr' + (due >= d && due <= end ? ' dw' : '') + '"><span class="cw">' + wk + '</span>';
+      for (var k = 0; k < 7; k++) {
+        var x = addDays(d, k), ga = diffDays(x, start), we = k > 4 ? ' we' : '';
+        if (x.getMonth() !== mo || x < today) { html += '<span class="cg off" aria-hidden="true">' + x.getDate() + '</span>'; continue; }
+        var isNow = diffDays(x, today) === 0, isDue = diffDays(x, due) === 0;
+        html += '<button type="button" tabindex="-1" class="cg' + we + (isNow ? ' td' : '') + (isDue ? ' dd' : '') + (!isNow && !isDue && ga >= 259 && ga <= 293 ? ' tm' : '') +
+          '" data-i="' + CAL.days.length + '" aria-label="' + fmt(x, true) + (isNow ? ', bugün' : '') + (isDue ? ', tahmini doğum günü' : '') + '"><i>' + x.getDate() + '</i></button>';
+        CAL.days.push(x);
+      }
+      html += '<span class="ce emoji" aria-hidden="true">' + sz[0] + '</span></div>';
+    }
+    return html + '</section>';
+  }
+  function calPick(i, focus) {
+    if (i < 0 || i >= CAL.days.length) return;
+    var b = $('inBody').querySelectorAll('button.cg'), d = CAL.days[i], today = midnight(nowDate());
+    b[CAL.i].classList.remove('sel'); b[CAL.i].tabIndex = -1; b[CAL.i].removeAttribute('aria-current');
+    CAL.i = i;
+    b[i].classList.add('sel'); b[i].tabIndex = 0; b[i].setAttribute('aria-current', 'date');
+    var ga = diffDays(d, start), n = diffDays(d, today), l = diffDays(due, d), g = gAt(n === 0 ? (nowMs() - start) / DAY : ga), wk = Math.max(4, Math.min(42, Math.floor(ga / 7)));
+    $('calT').textContent = fmtShort(d) + ' ' + DAYS[d.getDay()] + ' · ' +
+      (l === 0 ? 'tahmini doğum günü 💗' : l < 0 ? 'tahmini tarihten ' + -l + ' gün sonra' : n === 0 ? 'bugün' : 'doğuma ' + l + ' gün');
+    $('calS').textContent = wkText(ga) + ' · ' + SIZES[wk][1] + ' kadar' + (g >= 1 ? ', ~' + grams(g) : '');
+    if (focus) b[i].focus();
+  }
+  function calKey(k) {                                        // kumanda ve klavye: oklarla günler arasında gez
+    var ae = document.activeElement, on = ae && ae.classList.contains('cg');
+    if (!on) {
+      if (ae === $('inx') && (k === 40 || k === 37)) { calPick(CAL.i, true); return true; }
+      return false;
+    }
+    var to = CAL.i + (k === 37 ? -1 : k === 39 ? 1 : k === 38 ? -7 : k === 40 ? 7 : 0);
+    if (to === CAL.i) return false;
+    if (to < 0) { if (k === 38) { $('inx').focus(); return true; } to = 0; }
+    calPick(Math.min(CAL.days.length - 1, to), true);
+    return true;
+  }
+  function panelCal() {
+    var today = midnight(nowDate()), left = diffDays(due, today), ga = diffDays(today, start), box = $('inBody');
+    $('inLabel').textContent = 'Doğuma kadar';
+    $('inTitle').textContent = left > 1 ? left + ' gün kaldı' : left === 1 ? 'Yarın!' : left === 0 ? 'Bugün tahmini doğum günü!' : 'Her an gelebilir';
+    var end = left >= 0 ? due : today;
+    end = addDays(end, (7 - end.getDay()) % 7);               // son hafta pazara kadar
+    var html = '<div class="cald" aria-live="polite"><b id="calT"></b><span id="calS"></span></div><div class="calms">';
+    CAL.days = []; CAL.i = 0;
+    for (var m = today; m <= end; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) html += calAdd(m, end, today);
+    html += '</div><div class="calk"><span><i></i>Bugün</span>' + (left >= 0 ? '<span><i class="k2"></i>Tahmini doğum günü</span><span><i class="k3"></i>Doğum haftası</span>' : '') +
+      '<span><i class="k4"></i>Term: doğuma hazır</span></div>';
+    if (left > 0) {
+      var sat = saturdays(today, left), work = 0, term = 259 - ga;
+      for (var i = 0; i < left; i++) if (addDays(today, i).getDay() % 6) work++;
+      var beats = (beatsAt(280) - beatsAt(Math.max(0, ga))) / 1e6;
+      html += '<div class="cals">' + [
+        [wkText(left).replace(/^0 hafta /, '').replace(' hafta', ' hf').replace(' gün', ' g'), 'hafta ve gün'],
+        [work, 'hafta içi gün'],
+        [sat, 'hafta sonu'],
+        term > 0 ? [term + ' gün', 'term dönemine'] : ['Başladı', 'term dönemi'],
+        ['+' + grams(Math.max(0, gAt(280) - gAt((nowMs() - start) / DAY))), 'daha alacağı kilo'],
+        ['~' + (beats < 10 ? dec(beats, 1) : Math.round(beats)) + ' mn', 'kalp atışı daha']
+      ].map(function (x) { return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
+    }
+    box.innerHTML = html;
+    box.onclick = function (e) {
+      var t = e.target;
+      while (t && t !== box && t.tagName !== 'BUTTON') t = t.parentNode;
+      if (t && t !== box && t.hasAttribute('data-i')) calPick(+t.getAttribute('data-i'));
+    };
+    calPick(0);
   }
   /* Fotoğraf: sayfa yakınlaşmıyor; burada iki parmak, çift dokunma ya da tekerlekle büyür, sürükleyerek gezilir */
   function panelPhoto() {
@@ -2682,6 +2822,7 @@
       nameRun();
     } else if (kind === 'photo') panelPhoto();
     else if (kind === 'sign') panelSign();
+    else if (kind === 'cal') panelCal();
     else if (kind === 'contr') panelContr();
     else if (LISTS[kind]) panelList(kind);
     else if (kind === 'notes') panelNotes();
@@ -2716,6 +2857,9 @@
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
   document.addEventListener('gesturechange', function (e) { e.preventDefault(); });
   $('dueSign').addEventListener('click', function () { inOpen('sign'); });
+  ['heroBtn', 'left', 'leftUnit', 'leftWeeks'].forEach(function (id) {
+    $(id).addEventListener('click', function () { if (!isBorn()) inOpen('cal'); });
+  });
   $('fact').addEventListener('click', function () {
     if (cur && cur.open === 'badge') badgeAskNow();
     else if (cur && cur.open) inOpen(cur.open); else factNext();
@@ -3722,6 +3866,7 @@
       var tg = e.target, typing = tg && (tg.tagName === 'TEXTAREA' || (tg.tagName === 'INPUT' && tg.type !== 'checkbox'));
       if (typing && k !== 27) return;                                                         // yazarken silme tuşu ekranı kapatmasın
       if (k === 8 || k === 27 || k === 461 || k === 10009 || k === 10182) { inClose(); e.preventDefault(); }
+      else if ($('inOv').getAttribute('data-kind') === 'cal' && calKey(k)) e.preventDefault();
       return;
     }
     if (U.open) {                                                                             // ultrason ekranı açıkken
@@ -3752,7 +3897,7 @@
     }
     if (k === 13 && document.activeElement === $('usBtn')) { usOpen(); e.preventDefault(); return; }
     var ae = document.activeElement;
-    if (k === 13 && (ae === $('fact') || ae === $('dueSign') || ae === $('nameBtn'))) return;  // kendi tıklaması çalışsın
+    if (k === 13 && (ae === $('fact') || ae === $('dueSign') || ae === $('nameBtn') || ae === $('leftWeeks') || ae === $('heroBtn'))) return;  // kendi tıklaması çalışsın
     if (k === 38 && !isMobile) {                                                              // yukarı: nota git, tekrar basınca sıradaki
       if (ae === $('fact')) factNext(); else $('fact').focus();
       e.preventDefault();

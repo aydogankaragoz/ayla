@@ -30,7 +30,7 @@ Useful for testing: `?theme=dark&night=0`, `?theme=light&night=0`, `?rotate=4` o
   - Night sky canvas: `SKY`, `skyDraw`, `skyMoon` (a star for each day, a moon that fills with progress)
   - Heart overlay: `openHeart`, `frame`, `ecgAt`, Web Audio `thump` and `schedule`
   - Ultrasound mini-game: `usOpen`, `usFrame`, `usDo`, with tilt and microphone input
-  - Detail panels: `inOpen`, with the name story `nameRun` and `nameSound`, plus `panelSign` and `panelWeather` (static İzmir climate data)
+  - Detail panels: `inOpen`, with the name story `nameRun` and `nameSound`, plus `panelCal` (week-by-week calendar to the due date, opened from the days-left number), `panelSign` and `panelWeather` (static İzmir climate data)
   - Rotating facts: `factNext`
   - Milestones: `checkMarks` and `celebrate`
   - Return-visit toast: `checkVisit`
