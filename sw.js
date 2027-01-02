@@ -1,7 +1,8 @@
 /* Çevrimdışı ve anında açılış: sayfa ve dosyalar önce telefondaki kopyadan gelir, internet beklenmez.
    Arkada yeni sürüm indirilir; sayfa değiştiyse açık sekmeye 'ayla-new' denir, uygulamaya dönülünce yenilenir.
+   Uygulama öne gelince sayfa 'ayla-check' der; yeni sürüm varsa indirilip yalnızca ona haber verilir.
    Bu dosyayı değiştirirsen CACHE adındaki sürümü artır. */
-var CACHE = 'ayla-v2';
+var CACHE = 'ayla-v3';
 var PAGE = './';
 var ASSETS = ['./', 'fonts/fraunces.woff2', 'fonts/nunito.woff2', 'ayla.webp', 'ayla.jpg',
   'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
@@ -36,6 +37,13 @@ function freshPage(req) {                           // ağdan al, sakla; önceki
     });
   });
 }
+
+self.addEventListener('message', function (e) {
+  if (e.data !== 'ayla-check') return;
+  e.waitUntil(freshPage(new Request(PAGE, { cache: 'no-cache' })).then(function (r) {   // sunucuya sor, tarayıcı önbelleğine güvenme
+    if (r && r.changed && e.source) e.source.postMessage('ayla-new');
+  }, function () { /* internet yok */ }));
+});
 
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);

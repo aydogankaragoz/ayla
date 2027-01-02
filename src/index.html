@@ -3940,16 +3940,28 @@
   // internetsizken de anında açılsın (sw.js); yerelde eski kopya göstermesin diye yalnızca ?sw=1 ile
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || qp('sw') === '1'))
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').then(null, function () { /* yoksay */ }); });
-  var fresh = false;                                              // yeni sürüm arkada indi: uygulamaya dönülünce yenile
+  var fresh = false, backAt = 0;                                  // fresh: yeni sürüm arkada indi, uygulamaya dönülünce yenile
+  function busy() { return I.open || H.open || U.open; }
   if (navigator.serviceWorker && navigator.serviceWorker.addEventListener)
-    navigator.serviceWorker.addEventListener('message', function (e) { if (e.data === 'ayla-new') fresh = true; });
+    navigator.serviceWorker.addEventListener('message', function (e) { 
+      if (e.data !== 'ayla-new') return;
+      fresh = true;
+      if (backAt && Date.now() - backAt < 8000 && !document.hidden && !busy()) location.reload();   // yeni dönüldü, henüz dokunulmadı: hemen yenile
+    });
+  function freshAsk() {                                           // iOS uygulamayı kaldığı yerden sürdürünce de yeni sürüme bakılsın
+    backAt = Date.now();
+    var sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (sw) sw.postMessage('ayla-check');
+  }
+  document.addEventListener('pointerdown', function () { backAt = 0; }, true);
+  document.addEventListener('keydown', function () { backAt = 0; }, true);
   setInterval(badgeSync, 60000);   // gece yarısı gün değişince simge de değişsin
   function badgeShow() {                                          // iOS uygulamayı çoğu zaman baştan açmaz, kaldığı yerden sürdürür
     if (!badgeAsk() || (cur && cur.id === 'badge') || I.open || H.open || U.open) return;
     var f = FACTS.filter(function (x) { return x.id === 'badge'; })[0];
     if (f) factPaint(f);
   }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (fresh && !I.open && !H.open && !U.open) { location.reload(); return; } wakeOn(); badgeSync(); badgeShow(); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (fresh && !busy()) { location.reload(); return; } freshAsk(); wakeOn(); badgeSync(); badgeShow(); } });
   window.addEventListener('pageshow', badgeShow);
   document.addEventListener('pointerdown', wakeOn, true);   // bazı tarayıcılar ilk dokunuşu bekler
   setInterval(pixelShift, 180000);

@@ -3,7 +3,7 @@
 - Edit `src/index.html` (readable source). Never edit the root `index.html`: it is generated.
 - After any change run `npm install` (once) and `npm run build`; commit both `src/index.html` and the rebuilt `index.html`. GitHub Pages serves the repo root.
 - `npm run serve` builds and serves on http://localhost:8000.
-- `sw.js` (service worker, not built) makes the site open instantly and offline: the page, fonts and images come from the cache first and are refreshed in the background; when the page changed, the worker posts `ayla-new` and the page reloads the next time it comes back to the foreground. It is not registered on localhost unless you add `?sw=1`. When you add a file the page needs, add it to `ASSETS`; when you change `sw.js`, bump `CACHE` (`ayla-v2` → `ayla-v3`).
+- `sw.js` (service worker, not built) makes the site open instantly and offline: the page, fonts and images come from the cache first and are refreshed in the background; when the page changed, the worker posts `ayla-new` and the page reloads the next time it comes back to the foreground. Each return to the foreground also sends `ayla-check` to the worker, and a new version found then reloads at once unless the user has already tapped or a panel is open. It is not registered on localhost unless you add `?sw=1`. When you add a file the page needs, add it to `ASSETS`; when you change `sw.js`, bump `CACHE` (`ayla-v3` → `ayla-v4`).
 - Images: `ayla.webp` (animated header photo), `ayla.gif` (fallback for old TV browsers), `ayla.jpg` (reduced motion), `og.jpg` (link preview), `icon-*.png` + `manifest.webmanifest` (home screen).
 
 ## Running
